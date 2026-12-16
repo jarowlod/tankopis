@@ -27,3 +27,7 @@ npm run android        # build + cap sync + Android Studio (wymaga Android SDK)
 
 - JSON: pełna kopia; przywrócenie zastępuje wszystkie dane (przy błędzie nic się nie zmienia).
 - CSV: `vehicle;type;date;odometer;cost;liters;pricePerLiter;fullTank;note`; import dopisuje zdarzenia, nieznane pojazdy tworzy po nazwie, błędne wiersze pomija i wypisuje.
+
+## Loga marek
+
+`public/brands/*.png` to miniatury z [car-logos-dataset](https://github.com/filippofilip95/car-logos-dataset) v2.8.0 (licencja MIT, szczegóły w `public/brands/NOTICE.txt`). Same loga są znakami towarowymi producentów; aplikacja pokazuje je tylko jako oznaczenie marki auta użytkownika. Gdy marki nie ma w zestawie (`src/app/core/brands.ts`), wyświetlane są inicjały pojazdu.

@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
-  add, carSportOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline,
+  add, carSportOutline, chevronDownOutline, listOutline, speedometerOutline, timeOutline, walletOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline,
   hammerOutline, shieldCheckmarkOutline, statsChartOutline, swapVerticalOutline, trashOutline, waterOutline,
 } from 'ionicons/icons';
 
@@ -15,7 +15,7 @@ import {
 export class AppComponent {
   constructor() {
     addIcons({
-      add, carSportOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline,
+      add, carSportOutline, chevronDownOutline, listOutline, speedometerOutline, timeOutline, walletOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline,
       hammerOutline, shieldCheckmarkOutline, statsChartOutline, swapVerticalOutline, trashOutline, waterOutline,
     });
   }

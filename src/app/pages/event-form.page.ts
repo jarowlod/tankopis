@@ -1,62 +1,118 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { NavController } from '@ionic/angular/standalone';
 import {
-  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonList, IonSelect, IonSelectOption,
-  IonTextarea, IonTitle, IonToggle, IonToolbar,
+  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonList, IonTextarea, IonTitle,
+  IonToggle, IonToolbar, NavController,
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
-import { EVENT_LABELS, EVENT_TYPES, EventType } from '../core/models';
+import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, EventType, TimelineItem } from '../core/models';
+import { FUEL_FIELDS, FuelField, solveFuel } from '../core/fuel-calc';
+
+const QUICK_TYPES = 5;
 
 @Component({
   selector: 'app-event-form',
   standalone: true,
   imports: [
-    ReactiveFormsModule, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonContent, IonList, IonItem,
-    IonInput, IonSelect, IonSelectOption, IonToggle, IonTextarea,
+    ReactiveFormsModule, DatePipe, DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonContent,
+    IonList, IonItem, IonInput, IonToggle, IonTextarea, IonIcon,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start"><ion-back-button [defaultHref]="'/vehicle/' + id()" text="" /></ion-buttons>
-        <ion-title>{{ isFuel() ? 'Tankowanie' : 'Nowe zdarzenie' }}</ion-title>
+        <ion-title>{{ labels[type()] }}</ion-title>
       </ion-toolbar>
     </ion-header>
     <ion-content>
       <form [formGroup]="form" (ngSubmit)="save()">
-        <ion-list>
-          <ion-item>
-            <ion-select label="Rodzaj" formControlName="type" interface="popover">
-              @for (t of types; track t) { <ion-select-option [value]="t">{{ labels[t] }}</ion-select-option> }
-            </ion-select>
-          </ion-item>
+        <div class="cats" role="radiogroup" aria-label="Rodzaj operacji">
+          @for (t of visibleTypes(); track t; let i = $index) {
+            <button type="button" role="radio" class="cat tk-anim" [class.active]="type() === t" [attr.aria-checked]="type() === t"
+              [style.--cat]="colors[t]" [style.animation-delay.ms]="i * 30" (click)="form.controls.type.setValue(t)">
+              <span class="tk-badge"><ion-icon [name]="icons[t]" /></span>
+              <span>{{ labels[t] }}</span>
+            </button>
+          }
+          @if (!showAll()) {
+            <button type="button" class="cat more" (click)="showAll.set(true)">
+              <span class="tk-badge"><ion-icon name="ellipsis-horizontal-outline" /></span><span>Więcej</span>
+            </button>
+          }
+        </div>
+
+        @if (previous(); as p) {
+          <div class="tk-card prev tk-anim" [style.--cat]="colors[type()]">
+            <div class="prev-head"><ion-icon name="time-outline" /> Poprzednio: {{ p.date | date: 'd MMMM yyyy' }}</div>
+            <div class="chips">
+              @if (p.odometer != null) { <span>{{ p.odometer | number: '1.0-0' }} km</span> }
+              @if (p.liters != null) { <span>{{ p.liters | number: '1.0-2' }} l</span> }
+              @if (p.pricePerLiter != null) { <span>{{ p.pricePerLiter | number: '1.2-3' }} zł/l</span> }
+              @if (p.cost != null) { <span>{{ p.cost | number: '1.2-2' }} zł</span> }
+              @if (sinceLast() != null) { <span class="hl">+{{ sinceLast() | number: '1.0-0' }} km od tamtej pory</span> }
+            </div>
+            @if (p.note) { <div class="prev-note">„{{ p.note }}”</div> }
+          </div>
+        }
+
+        <ion-list lines="full" class="tk-card fields">
           <ion-item><ion-input label="Data" labelPlacement="stacked" type="date" formControlName="date" /></ion-item>
-          <ion-item><ion-input label="Przebieg (km)" labelPlacement="stacked" type="number" inputmode="numeric" min="0" formControlName="odometer" /></ion-item>
+          <ion-item><ion-input label="Przebieg (km)" labelPlacement="stacked" type="number" inputmode="numeric" min="0"
+            formControlName="odometer" [placeholder]="previous()?.odometer ?? ''" /></ion-item>
           @if (isFuel()) {
-            <ion-item><ion-input label="Litry" labelPlacement="stacked" type="number" inputmode="decimal" step="any" min="0" formControlName="liters" errorText="Podaj ilość paliwa" /></ion-item>
-            <ion-item><ion-input label="Cena za litr (zł)" labelPlacement="stacked" type="number" inputmode="decimal" step="any" min="0" formControlName="pricePerLiter" /></ion-item>
+            <ion-item [class.calculated]="calculated() === 'liters'"><ion-input label="Ilość (l)" labelPlacement="stacked" type="number"
+              inputmode="decimal" step="any" min="0" formControlName="liters" [placeholder]="previous()?.liters ?? ''"
+              [helperText]="calculated() === 'liters' ? 'wyliczone' : ''" /></ion-item>
+            <ion-item [class.calculated]="calculated() === 'pricePerLiter'"><ion-input label="Cena za litr (zł)" labelPlacement="stacked"
+              type="number" inputmode="decimal" step="any" min="0" formControlName="pricePerLiter" [placeholder]="previous()?.pricePerLiter ?? ''"
+              [helperText]="calculated() === 'pricePerLiter' ? 'wyliczone' : ''" /></ion-item>
+          }
+          <ion-item [class.calculated]="calculated() === 'cost'"><ion-input label="Koszt (zł)" labelPlacement="stacked" type="number"
+            inputmode="decimal" step="any" min="0" formControlName="cost" [placeholder]="previous()?.cost ?? ''"
+            [helperText]="calculated() === 'cost' ? 'wyliczone' : isFuel() ? 'Podaj dwie z trzech wartości, trzecia wyliczy się sama' : ''" /></ion-item>
+          @if (isFuel()) {
             <ion-item><ion-toggle formControlName="fullTank">Do pełna</ion-toggle></ion-item>
           }
-          <ion-item>
-            <ion-input label="Koszt (zł)" labelPlacement="stacked" type="number" inputmode="decimal" step="any" min="0" formControlName="cost"
-              [helperText]="isFuel() ? 'Puste = litry × cena' : ''" />
-          </ion-item>
-          <ion-item><ion-textarea label="Notatka" labelPlacement="stacked" formControlName="note" autoGrow /></ion-item>
+          <ion-item lines="none"><ion-textarea label="Notatka" labelPlacement="stacked" formControlName="note" autoGrow
+            [placeholder]="previous()?.note ?? ''" /></ion-item>
         </ion-list>
         <div class="ion-padding">
-          <ion-button expand="block" type="submit" [disabled]="form.invalid">Zapisz</ion-button>
+          <ion-button expand="block" shape="round" type="submit" [disabled]="form.invalid">Zapisz</ion-button>
         </div>
       </form>
     </ion-content>
+  `,
+  styles: `
+    .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; padding: 16px; }
+    .cat { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px;
+      border-radius: var(--tk-radius); font-size: 0.8rem; text-align: center; background: var(--ion-item-background, #fff);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 2px solid transparent; transition: transform .15s, border-color .15s, background .15s; }
+    .cat:focus-visible { outline: 2px solid var(--ion-color-primary); }
+    .cat:active { transform: scale(0.96); }
+    .cat .tk-badge { background: color-mix(in srgb, var(--cat) 15%, transparent); color: var(--cat); box-shadow: none; transition: all .15s; }
+    .cat.active { border-color: var(--cat); background: color-mix(in srgb, var(--cat) 8%, var(--ion-item-background, #fff)); font-weight: 600; }
+    .cat.active .tk-badge { background: var(--cat); color: #fff; transform: scale(1.08); }
+    .cat.more { --cat: var(--ion-color-medium); }
+    .prev { padding: 12px 16px; border-left: 5px solid var(--cat); }
+    .prev-head { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--ion-color-medium); margin-bottom: 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chips span { padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+      background: color-mix(in srgb, var(--cat) 12%, transparent); }
+    .chips .hl { background: var(--cat); color: #fff; }
+    .prev-note { margin-top: 8px; font-style: italic; font-size: 0.85rem; }
+    .fields { padding: 4px 0; overflow: hidden; }
+    .calculated { --background: color-mix(in srgb, var(--ion-color-primary) 8%, transparent); }
   `,
 })
 export class EventFormPage {
   readonly id = input.required<string>();
   private readonly repo = inject(RepoService);
   private readonly nav = inject(NavController);
-  readonly types = EVENT_TYPES;
   readonly labels = EVENT_LABELS;
+  readonly icons = EVENT_ICONS;
+  readonly colors = EVENT_COLORS;
 
   readonly form = inject(FormBuilder).group({
     type: ['FUEL' as EventType, Validators.required],
@@ -69,27 +125,64 @@ export class EventFormPage {
     note: [''],
   });
 
-  private readonly type = toSignal(this.form.controls.type.valueChanges, { initialValue: this.form.controls.type.value });
+  readonly type = toSignal(this.form.controls.type.valueChanges, { initialValue: this.form.controls.type.value! }) as () => EventType;
   readonly isFuel = computed(() => this.type() === 'FUEL');
+  readonly showAll = signal(false);
+  readonly visibleTypes = computed(() =>
+    this.showAll() || EVENT_TYPES.indexOf(this.type()) >= QUICK_TYPES ? EVENT_TYPES : EVENT_TYPES.slice(0, QUICK_TYPES));
+
+  readonly previous = signal<TimelineItem | null>(null);
+  private readonly odometer = toSignal(this.form.controls.odometer.valueChanges, { initialValue: null });
+  readonly sinceLast = computed(() => {
+    const now = num(this.odometer());
+    const before = this.previous()?.odometer;
+    return now != null && before != null && now > before ? now - before : null;
+  });
+
+  /** Fuel fields in the order the user last typed them; the newest two drive the third. */
+  private recent: FuelField[] = [];
+  readonly calculated = signal<FuelField | null>(null);
 
   constructor() {
     this.form.controls.type.valueChanges.subscribe(t => {
       const liters = this.form.controls.liters;
       t === 'FUEL' ? liters.enable() : liters.disable();
     });
+    effect(() => {
+      const [id, type] = [this.id(), this.type()];
+      this.repo.lastEvent(id, type).then(p => this.previous.set(p));
+    });
+    for (const f of FUEL_FIELDS) {
+      this.form.controls[f].valueChanges.subscribe(v => this.onFuelInput(f, num(v)));
+    }
+  }
+
+  private onFuelInput(field: FuelField, value: number | null) {
+    if (!this.isFuel()) return;
+    this.recent = this.recent.filter(f => f !== field);
+    if (value != null) this.recent.push(field);
+    if (this.calculated() === field) this.calculated.set(null);
+    const c = this.form.controls;
+    const r = solveFuel({ liters: num(c.liters.value), pricePerLiter: num(c.pricePerLiter.value), cost: num(c.cost.value) }, this.recent);
+    if (!r) return;
+    this.recent = this.recent.filter(f => f !== r.field);
+    c[r.field].setValue(r.value, { emitEvent: false });
+    this.calculated.set(r.field);
   }
 
   async save() {
     const v = this.form.getRawValue();
-    const n = (x: unknown) => (x === null || x === '' || x === undefined ? null : Number(x));
     const fuel = v.type === 'FUEL';
-    const liters = n(v.liters);
-    const price = n(v.pricePerLiter);
-    const cost = n(v.cost) ?? (fuel && liters != null && price != null ? Math.round(liters * price * 100) / 100 : null);
+    const liters = num(v.liters);
     await this.repo.addEvent(
-      { vehicleId: this.id(), type: v.type!, date: v.date!, odometer: n(v.odometer), cost, note: v.note?.trim() || null },
-      fuel && liters != null ? { liters, pricePerLiter: price, fullTank: v.fullTank ? 1 : 0 } : undefined,
+      { vehicleId: this.id(), type: v.type!, date: v.date!, odometer: num(v.odometer), cost: num(v.cost), note: v.note?.trim() || null },
+      fuel && liters != null ? { liters, pricePerLiter: num(v.pricePerLiter), fullTank: v.fullTank ? 1 : 0 } : undefined,
     );
     this.nav.back();
   }
+}
+
+/** ion-input type=number may hand over strings; empty -> null. */
+function num(x: unknown): number | null {
+  return x === null || x === undefined || x === '' ? null : Number(x);
 }

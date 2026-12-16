@@ -35,6 +35,12 @@ export class RepoService {
     return this.db.query<TimelineItem>(`${TIMELINE_SQL} WHERE e.vehicleId = ? ORDER BY e.date DESC, e.odometer DESC`, [vehicleId]);
   }
 
+  async lastEvent(vehicleId: string, type: string): Promise<TimelineItem | null> {
+    const rows = await this.db.query<TimelineItem>(
+      `${TIMELINE_SQL} WHERE e.vehicleId = ? AND e.type = ? ORDER BY e.date DESC, e.odometer DESC LIMIT 1`, [vehicleId, type]);
+    return rows[0] ?? null;
+  }
+
   async addEvent(e: NewEvent, fuel?: NewFuel): Promise<void> {
     const id = crypto.randomUUID();
     const set = [insert('event', { ...e, id })];

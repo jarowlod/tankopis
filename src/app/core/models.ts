@@ -21,6 +21,16 @@ export const EVENT_ICONS: Record<EventType, string> = {
   OTHER: 'ellipsis-horizontal-outline',
 };
 
+export const EVENT_COLORS: Record<EventType, string> = {
+  FUEL: '#0ea5e9',
+  SERVICE: '#f59e0b',
+  REPAIR: '#ef4444',
+  INSPECTION: '#8b5cf6',
+  INSURANCE: '#10b981',
+  TIRES: '#475569',
+  OTHER: '#a1a1aa',
+};
+
 export interface Vehicle {
   id: string;
   name: string;

@@ -1,19 +1,17 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import {
-  IonBackButton, IonButtons, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonHeader, IonItem, IonLabel,
-  IonList, IonNote, IonTitle, IonToolbar,
+  IonBackButton, IonButtons, IonContent, IonHeader, IonIcon, IonTitle, IonToolbar,
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
-import { EVENT_LABELS, EVENT_TYPES, TimelineItem } from '../core/models';
+import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, TimelineItem } from '../core/models';
 import { computeStats } from '../core/stats';
 
 @Component({
   selector: 'app-stats',
   standalone: true,
   imports: [
-    DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonCard, IonCardHeader, IonCardTitle,
-    IonCardContent, IonList, IonItem, IonLabel, IonNote,
+    DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonIcon,
   ],
   template: `
     <ion-header>
@@ -24,32 +22,47 @@ import { computeStats } from '../core/stats';
     </ion-header>
     <ion-content>
       @let s = stats();
-      <ion-list>
-        <ion-item><ion-label>Średnie spalanie</ion-label>
-          <ion-note slot="end">{{ s.avgConsumption != null ? (s.avgConsumption | number: '1.1-1') + ' l/100 km' : 'za mało danych' }}</ion-note></ion-item>
-        <ion-item><ion-label>Koszt na 100 km</ion-label>
-          <ion-note slot="end">{{ s.costPer100km != null ? (s.costPer100km | number: '1.2-2') + ' zł' : '—' }}</ion-note></ion-item>
-        <ion-item><ion-label>Przejechany dystans</ion-label>
-          <ion-note slot="end">{{ s.distance != null ? (s.distance | number: '1.0-0') + ' km' : '—' }}</ion-note></ion-item>
-        <ion-item><ion-label>Tankowania</ion-label>
-          <ion-note slot="end">{{ s.fillUps }} · {{ s.liters | number: '1.0-1' }} l</ion-note></ion-item>
-        <ion-item><ion-label><strong>Koszty razem</strong></ion-label>
-          <ion-note slot="end"><strong>{{ s.totalCost | number: '1.2-2' }} zł</strong></ion-note></ion-item>
-      </ion-list>
-      <ion-card>
-        <ion-card-header><ion-card-title>Koszty wg rodzaju</ion-card-title></ion-card-header>
-        <ion-card-content>
-          <ion-list lines="none">
-            @for (t of types; track t) {
-              @if (s.costByType[t]) {
-                <ion-item><ion-label>{{ labels[t] }}</ion-label><ion-note slot="end">{{ s.costByType[t] | number: '1.2-2' }} zł</ion-note></ion-item>
-              }
-            }
-          </ion-list>
-        </ion-card-content>
-      </ion-card>
-      <p class="ion-padding-horizontal"><small>Spalanie liczone metodą „od pełna do pełna”: potrzeba co najmniej dwóch tankowań do pełna z przebiegiem.</small></p>
+      <div class="tk-hero">
+        <div><div class="val">{{ s.avgConsumption != null ? (s.avgConsumption | number: '1.1-1') : '—' }}</div><div class="lbl">l/100 km średnio</div></div>
+        <div><div class="val">{{ s.costPer100km != null ? (s.costPer100km | number: '1.2-2') + ' zł' : '—' }}</div><div class="lbl">koszt na 100 km</div></div>
+      </div>
+      <div class="tiles">
+        <div class="tk-card tile tk-anim"><ion-icon name="speedometer-outline" /><b>{{ s.distance != null ? (s.distance | number: '1.0-0') : '—' }}</b><span>km przejechane</span></div>
+        <div class="tk-card tile tk-anim" style="animation-delay: 40ms"><ion-icon name="water-outline" /><b>{{ s.liters | number: '1.0-1' }} l</b><span>{{ s.fillUps }} tankowań</span></div>
+        <div class="tk-card tile tk-anim" style="animation-delay: 80ms"><ion-icon name="wallet-outline" /><b>{{ s.totalCost | number: '1.2-2' }} zł</b><span>koszty razem</span></div>
+      </div>
+      <div class="tk-card bars tk-anim" style="animation-delay: 120ms">
+        <h3>Koszty wg rodzaju</h3>
+        @for (row of byType(); track row.type) {
+          <div class="bar-row" [style.--cat]="colors[row.type]">
+            <span class="tk-badge sm"><ion-icon [name]="icons[row.type]" /></span>
+            <div class="bar-body">
+              <div class="bar-label"><span>{{ labels[row.type] }}</span><b>{{ row.cost | number: '1.2-2' }} zł</b></div>
+              <div class="bar"><div class="fill" [style.width.%]="row.pct"></div></div>
+            </div>
+          </div>
+        } @empty {
+          <p class="muted">Brak kosztów do pokazania.</p>
+        }
+      </div>
+      <p class="ion-padding-horizontal muted"><small>Spalanie liczone metodą „od pełna do pełna”: potrzeba co najmniej dwóch tankowań do pełna z przebiegiem.</small></p>
     </ion-content>
+  `,
+  styles: `
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: -16px 16px 0; position: relative; }
+    .tile { margin: 0; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+    .tile ion-icon { font-size: 24px; color: var(--ion-color-primary); }
+    .tile b { font-size: 1.05rem; }
+    .tile span { font-size: 0.75rem; color: var(--ion-color-medium); }
+    .bars { padding: 4px 16px 12px; }
+    .bar-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+    .tk-badge.sm { width: 32px; height: 32px; font-size: 16px; }
+    .bar-body { flex: 1; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 4px; }
+    .bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--cat) 15%, transparent); overflow: hidden; }
+    .fill { height: 100%; border-radius: 4px; background: var(--cat); animation: grow .6s ease both; transform-origin: left; }
+    @keyframes grow { from { transform: scaleX(0); } }
+    .muted { color: var(--ion-color-medium); }
   `,
 })
 export class StatsPage {
@@ -58,8 +71,16 @@ export class StatsPage {
   private readonly items = signal<TimelineItem[]>([]);
   readonly stats = computed(() => computeStats(this.items()));
   readonly vehicle = computed(() => this.repo.vehicles().find(v => v.id === this.id()));
-  readonly types = EVENT_TYPES;
+  readonly byType = computed(() => {
+    const c = this.stats().costByType;
+    const max = Math.max(0, ...Object.values(c).map(v => v ?? 0));
+    return EVENT_TYPES.filter(t => (c[t] ?? 0) > 0)
+      .map(t => ({ type: t, cost: c[t]!, pct: (c[t]! / max) * 100 }))
+      .sort((a, b) => b.cost - a.cost);
+  });
   readonly labels = EVENT_LABELS;
+  readonly icons = EVENT_ICONS;
+  readonly colors = EVENT_COLORS;
 
   async ionViewWillEnter() {
     this.items.set(await this.repo.timeline(this.id()));

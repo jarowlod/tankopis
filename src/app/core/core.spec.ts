@@ -50,3 +50,33 @@ describe('CSV', () => {
     expect(() => parseBackup('{"foo":1}')).toThrowError(/kopia/);
   });
 });
+
+import { solveFuel } from './fuel-calc';
+
+describe('solveFuel', () => {
+  it('wylicza trzecią wartość z dwóch ostatnio wpisanych', () => {
+    expect(solveFuel({ liters: 40, pricePerLiter: 6.19, cost: null }, ['liters', 'pricePerLiter'])).toEqual({ field: 'cost', value: 247.6 });
+    expect(solveFuel({ liters: null, pricePerLiter: 6.2, cost: 248 }, ['cost', 'pricePerLiter'])).toEqual({ field: 'liters', value: 40 });
+    expect(solveFuel({ liters: 40, pricePerLiter: 9, cost: 250 }, ['pricePerLiter', 'liters', 'cost'])).toEqual({ field: 'pricePerLiter', value: 6.25 });
+  });
+
+  it('nie zgaduje bez dwóch wartości i nie dzieli przez zero', () => {
+    expect(solveFuel({ liters: 40, pricePerLiter: null, cost: null }, ['liters'])).toBeNull();
+    expect(solveFuel({ liters: 40, pricePerLiter: null, cost: 100 }, ['liters', 'pricePerLiter'])).toBeNull();
+    expect(solveFuel({ liters: null, pricePerLiter: 0, cost: 100 }, ['cost', 'pricePerLiter'])).toBeNull();
+  });
+});
+
+import { brandLogo, initials } from './brands';
+
+describe('brandLogo', () => {
+  it('rozpoznaje marki mimo wielkości liter, polskich znaków i skrótów', () => {
+    expect(brandLogo('Škoda')).toBe('brands/skoda.png');
+    expect(brandLogo('VW')).toBe('brands/volkswagen.png');
+    expect(brandLogo('Mercedes Benz')).toBe('brands/mercedes-benz.png');
+    expect(brandLogo('alfa romeo')).toBe('brands/alfa-romeo.png');
+    expect(brandLogo('Polonez')).toBeNull();
+    expect(brandLogo('')).toBeNull();
+    expect(initials('moje auto')).toBe('MA');
+  });
+});

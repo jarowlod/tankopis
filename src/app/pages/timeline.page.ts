@@ -1,72 +1,158 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
-  IonBackButton, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem, IonItemOption,
-  IonItemOptions, IonItemSliding, IonLabel, IonList, IonNote, IonText, IonTitle, IonToolbar,
+  ActionSheetController, IonBackButton, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem,
+  IonItemOption, IonItemOptions, IonItemSliding, IonLabel, IonList, IonTitle, IonToolbar, NavController,
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
-import { EVENT_ICONS, EVENT_LABELS, TimelineItem } from '../core/models';
+import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, TimelineItem } from '../core/models';
+import { computeStats } from '../core/stats';
+import { VehicleAvatarComponent } from './vehicle-avatar.component';
 
 @Component({
   selector: 'app-timeline',
   standalone: true,
   imports: [
-    RouterLink, DatePipe, DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonIcon,
-    IonContent, IonList, IonItem, IonItemSliding, IonItemOptions, IonItemOption, IonLabel, IonNote, IonFab, IonFabButton, IonText,
+    RouterLink, VehicleAvatarComponent, DatePipe, DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonIcon,
+    IonContent, IonList, IonItem, IonItemSliding, IonItemOptions, IonItemOption, IonLabel, IonFab, IonFabButton,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start"><ion-back-button defaultHref="/" text="" /></ion-buttons>
-        <ion-title>{{ vehicle()?.name }}</ion-title>
+        <ion-title>
+          <button class="picker" type="button" (click)="pickVehicle()" aria-label="Zmień pojazd">
+            @if (vehicle(); as v) { <app-vehicle-avatar class="sm" [vehicle]="v" /> }
+            {{ vehicle()?.name }} <ion-icon name="chevron-down-outline" />
+          </button>
+        </ion-title>
         <ion-buttons slot="end">
           <ion-button [routerLink]="['/vehicle', id(), 'stats']" aria-label="Statystyki"><ion-icon slot="icon-only" name="stats-chart-outline" /></ion-button>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
     <ion-content>
-      <ion-list>
-        @for (e of items(); track e.id) {
-          <ion-item-sliding>
-            <ion-item>
-              <ion-icon slot="start" [name]="icons[e.type]" />
-              <ion-label>
-                <h2>{{ labels[e.type] }}</h2>
-                <p>
-                  {{ e.date | date: 'dd.MM.yyyy' }}
-                  @if (e.odometer != null) { · {{ e.odometer | number: '1.0-0' }} km }
-                  @if (e.liters != null) { · {{ e.liters | number: '1.0-2' }} l{{ e.fullTank ? '' : ' (niepełny)' }} }
-                </p>
-                @if (e.note) { <p>{{ e.note }}</p> }
-              </ion-label>
-              @if (e.cost != null) { <ion-note slot="end">{{ e.cost | number: '1.2-2' }} zł</ion-note> }
-            </ion-item>
-            <ion-item-options side="end">
-              <ion-item-option color="danger" (click)="remove(e)">Usuń</ion-item-option>
-            </ion-item-options>
-          </ion-item-sliding>
-        } @empty {
-          <ion-text color="medium"><p class="ion-padding">Brak zdarzeń. Dodaj tankowanie przyciskiem +.</p></ion-text>
-        }
-      </ion-list>
+      @let s = stats();
+      <div class="tk-hero">
+        <div><div class="val">{{ lastOdometer() != null ? (lastOdometer() | number: '1.0-0') : '—' }}</div><div class="lbl">km przebiegu</div></div>
+        <div><div class="val">{{ s.avgConsumption != null ? (s.avgConsumption | number: '1.1-1') : '—' }}</div><div class="lbl">l/100 km</div></div>
+        <div><div class="val">{{ s.totalCost | number: '1.0-0' }} zł</div><div class="lbl">wydano łącznie</div></div>
+      </div>
+
+      @for (g of groups(); track g.month) {
+        <div class="month tk-anim">
+          <span>{{ g.month + '-01' | date: 'LLLL yyyy' }}</span>
+          <span>{{ g.total | number: '1.2-2' }} zł</span>
+        </div>
+        <ion-list lines="none" class="timeline">
+          @for (e of g.items; track e.id; let i = $index) {
+            <ion-item-sliding class="tk-anim" [style.animation-delay.ms]="i * 30">
+              <ion-item>
+                <span slot="start" class="tk-badge" [style.--cat]="colors[e.type]"><ion-icon [name]="icons[e.type]" /></span>
+                <ion-label>
+                  <h2><strong>{{ labels[e.type] }}</strong></h2>
+                  <p>
+                    {{ e.date | date: 'd MMM' }}
+                    @if (e.odometer != null) { · {{ e.odometer | number: '1.0-0' }} km }
+                    @if (e.liters != null) { · {{ e.liters | number: '1.0-2' }} l{{ e.fullTank ? '' : ' (niepełny)' }} }
+                  </p>
+                  @if (e.note) { <p class="note">{{ e.note }}</p> }
+                </ion-label>
+                @if (e.cost != null) { <span slot="end" class="cost">{{ e.cost | number: '1.2-2' }} zł</span> }
+              </ion-item>
+              <ion-item-options side="end">
+                <ion-item-option color="danger" (click)="remove(e)"><ion-icon slot="icon-only" name="trash-outline" /></ion-item-option>
+              </ion-item-options>
+            </ion-item-sliding>
+          }
+        </ion-list>
+      } @empty {
+        <div class="tk-empty tk-anim">
+          <ion-icon name="water-outline" />
+          <p>Brak zdarzeń.<br />Dodaj pierwsze tankowanie przyciskiem +.</p>
+        </div>
+      }
+      <div style="height: 88px"></div>
       <ion-fab slot="fixed" vertical="bottom" horizontal="end">
         <ion-fab-button [routerLink]="['/vehicle', id(), 'event', 'new']" aria-label="Dodaj zdarzenie"><ion-icon name="add" /></ion-fab-button>
       </ion-fab>
     </ion-content>
   `,
+  styles: `
+    .picker { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .picker ion-icon { font-size: 16px; }
+    app-vehicle-avatar.sm { width: 30px; height: 30px; }
+    .month { display: flex; justify-content: space-between; padding: 18px 20px 6px; font-size: 0.8rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.05em; color: var(--ion-color-medium); }
+    .timeline { background: transparent; position: relative; padding: 0 0 0 4px; }
+    /* vertical line through the badges */
+    .timeline::before { content: ''; position: absolute; left: 36px; top: 0; bottom: 0; width: 2px;
+      background: color-mix(in srgb, var(--ion-color-medium) 30%, transparent); }
+    ion-item { --background: transparent; --padding-start: 12px; }
+    ion-item-sliding { background: transparent; }
+    .tk-badge { position: relative; z-index: 1; }
+    .cost { font-weight: 700; white-space: nowrap; }
+    .note { font-style: italic; }
+  `,
 })
 export class TimelinePage {
   readonly id = input.required<string>();
   private readonly repo = inject(RepoService);
+  private readonly sheets = inject(ActionSheetController);
+  private readonly nav = inject(NavController);
   readonly items = signal<TimelineItem[]>([]);
   readonly vehicle = computed(() => this.repo.vehicles().find(v => v.id === this.id()));
+  readonly stats = computed(() => computeStats(this.items()));
+  readonly lastOdometer = computed(() => {
+    const odos = this.items().map(e => e.odometer).filter((o): o is number => o != null);
+    return odos.length ? Math.max(...odos) : null;
+  });
+  readonly groups = computed(() => {
+    const out: { month: string; total: number; items: TimelineItem[] }[] = [];
+    for (const e of this.items()) {
+      const month = e.date.slice(0, 7);
+      if (out.at(-1)?.month !== month) out.push({ month, total: 0, items: [] });
+      out.at(-1)!.items.push(e);
+      out.at(-1)!.total += e.cost ?? 0;
+    }
+    return out;
+  });
   readonly labels = EVENT_LABELS;
   readonly icons = EVENT_ICONS;
+  readonly colors = EVENT_COLORS;
+
+  constructor() {
+    // Reload when the route switches to another vehicle while this page stays mounted.
+    effect(() => {
+      const id = this.id();
+      untracked(() => this.load(id));
+    });
+  }
 
   // Ionic keeps pages alive in the stack, so reload each time we come back from the form.
-  async ionViewWillEnter() {
-    this.items.set(await this.repo.timeline(this.id()));
+  ionViewWillEnter() {
+    this.load(this.id());
+  }
+
+  private async load(id: string) {
+    this.items.set(await this.repo.timeline(id));
+  }
+
+  async pickVehicle() {
+    const sheet = await this.sheets.create({
+      header: 'Wybierz pojazd',
+      buttons: [
+        ...this.repo.vehicles().map(v => ({
+          text: v.id === this.id() ? `${v.name} ✓` : v.name,
+          icon: 'car-sport-outline',
+          handler: () => { if (v.id !== this.id()) this.nav.navigateRoot(['/vehicle', v.id]); },
+        })),
+        { text: 'Wszystkie pojazdy', icon: 'list-outline', handler: () => { this.nav.navigateRoot('/'); } },
+        { text: 'Anuluj', role: 'cancel' },
+      ],
+    });
+    await sheet.present();
   }
 
   async remove(e: TimelineItem) {
