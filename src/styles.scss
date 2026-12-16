@@ -45,6 +45,7 @@ ion-content { --background: var(--ion-background-color-step-50, #f4f6f8); }
   border-radius: var(--tk-radius);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
   margin: 12px 16px;
+  width: auto; /* Ionic gives some hosts (ion-item-sliding) width: 100%, which plus the margin overflowed */
 }
 
 .tk-badge {
