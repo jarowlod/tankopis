@@ -6,6 +6,7 @@ import {
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
 import { Vehicle } from '../core/models';
+import { openVehicleDialog } from './vehicle-dialog';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
 
 @Component({
@@ -36,7 +37,8 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
               </ion-label>
             </ion-item>
             <ion-item-options side="end">
-              <ion-item-option color="danger" (click)="remove(v)"><ion-icon slot="icon-only" name="trash-outline" /></ion-item-option>
+              <ion-item-option color="primary" (click)="edit(v)" aria-label="Edytuj"><ion-icon slot="icon-only" name="create-outline" /></ion-item-option>
+              <ion-item-option color="danger" (click)="remove(v)" aria-label="Usuń"><ion-icon slot="icon-only" name="trash-outline" /></ion-item-option>
             </ion-item-options>
           </ion-item-sliding>
         } @empty {
@@ -65,29 +67,12 @@ export class VehiclesPage {
     return [v.make, v.model, v.plate].filter(Boolean).join(' · ');
   }
 
-  async add() {
-    const alert = await this.alerts.create({
-      header: 'Nowy pojazd',
-      inputs: [
-        { name: 'name', placeholder: 'Nazwa (np. Octavia)' },
-        { name: 'make', placeholder: 'Marka (np. Skoda, VW, Toyota)' },
-        { name: 'model', placeholder: 'Model' },
-        { name: 'plate', placeholder: 'Nr rejestracyjny' },
-      ],
-      buttons: [
-        { text: 'Anuluj', role: 'cancel' },
-        {
-          text: 'Dodaj',
-          handler: (d: Record<string, string>) => {
-            if (!d['name']?.trim()) return false;
-            const opt = (k: string) => d[k]?.trim() || null;
-            this.repo.addVehicle({ name: d['name'].trim(), make: opt('make'), model: opt('model'), plate: opt('plate'), fuelType: null });
-            return true;
-          },
-        },
-      ],
-    });
-    await alert.present();
+  add() {
+    return openVehicleDialog(this.alerts, this.repo);
+  }
+
+  edit(v: Vehicle) {
+    return openVehicleDialog(this.alerts, this.repo, v);
   }
 
   async remove(v: Vehicle) {

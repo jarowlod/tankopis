@@ -26,6 +26,12 @@ export class RepoService {
     return row;
   }
 
+  async updateVehicle(v: Vehicle): Promise<void> {
+    await this.db.run('UPDATE vehicle SET name = ?, make = ?, model = ?, plate = ?, fuelType = ? WHERE id = ?',
+      [v.name, v.make, v.model, v.plate, v.fuelType, v.id]);
+    await this.loadVehicles();
+  }
+
   async deleteVehicle(id: string): Promise<void> {
     await this.db.run('DELETE FROM vehicle WHERE id = ?', [id]);
     await this.loadVehicles();

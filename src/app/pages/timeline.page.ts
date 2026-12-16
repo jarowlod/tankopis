@@ -2,12 +2,13 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
-  ActionSheetController, IonBackButton, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem,
+  ActionSheetController, AlertController, IonBackButton, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem,
   IonItemOption, IonItemOptions, IonItemSliding, IonLabel, IonList, IonTitle, IonToolbar, NavController,
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
 import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, TimelineItem } from '../core/models';
 import { computeStats } from '../core/stats';
+import { openVehicleDialog } from './vehicle-dialog';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
 
 @Component({
@@ -100,6 +101,7 @@ export class TimelinePage {
   readonly id = input.required<string>();
   private readonly repo = inject(RepoService);
   private readonly sheets = inject(ActionSheetController);
+  private readonly alerts = inject(AlertController);
   private readonly nav = inject(NavController);
   readonly items = signal<TimelineItem[]>([]);
   readonly vehicle = computed(() => this.repo.vehicles().find(v => v.id === this.id()));
@@ -148,6 +150,7 @@ export class TimelinePage {
           icon: 'car-sport-outline',
           handler: () => { if (v.id !== this.id()) this.nav.navigateRoot(['/vehicle', v.id]); },
         })),
+        { text: 'Edytuj ten pojazd', icon: 'create-outline', handler: () => { openVehicleDialog(this.alerts, this.repo, this.vehicle()); } },
         { text: 'Wszystkie pojazdy', icon: 'list-outline', handler: () => { this.nav.navigateRoot('/'); } },
         { text: 'Anuluj', role: 'cancel' },
       ],
