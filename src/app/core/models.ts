@@ -1,0 +1,71 @@
+export const EVENT_TYPES = ['FUEL', 'SERVICE', 'REPAIR', 'INSPECTION', 'INSURANCE', 'TIRES', 'OTHER'] as const;
+export type EventType = (typeof EVENT_TYPES)[number];
+
+export const EVENT_LABELS: Record<EventType, string> = {
+  FUEL: 'Tankowanie',
+  SERVICE: 'Serwis',
+  REPAIR: 'Naprawa',
+  INSPECTION: 'Przegląd',
+  INSURANCE: 'Ubezpieczenie',
+  TIRES: 'Opony',
+  OTHER: 'Inne',
+};
+
+export const EVENT_ICONS: Record<EventType, string> = {
+  FUEL: 'water-outline',
+  SERVICE: 'construct-outline',
+  REPAIR: 'hammer-outline',
+  INSPECTION: 'clipboard-outline',
+  INSURANCE: 'shield-checkmark-outline',
+  TIRES: 'ellipse-outline',
+  OTHER: 'ellipsis-horizontal-outline',
+};
+
+export interface Vehicle {
+  id: string;
+  name: string;
+  make: string | null;
+  model: string | null;
+  plate: string | null;
+  fuelType: string | null;
+  createdAt: string;
+}
+
+export interface VehicleEvent {
+  id: string;
+  vehicleId: string;
+  type: EventType;
+  date: string; // YYYY-MM-DD
+  odometer: number | null;
+  cost: number | null;
+  note: string | null;
+}
+
+export interface FuelEntry {
+  eventId: string;
+  liters: number;
+  pricePerLiter: number | null;
+  fullTank: number; // SQLite boolean 0/1
+}
+
+export interface Reminder {
+  id: string;
+  vehicleId: string;
+  title: string;
+  dueDate: string | null;
+  dueOdometer: number | null;
+  done: number;
+}
+
+/** Event joined with its optional fuel entry, as shown on the timeline. */
+export type TimelineItem = VehicleEvent & Partial<Omit<FuelEntry, 'eventId'>>;
+
+export interface Backup {
+  app: 'tankopis';
+  version: 1;
+  exportedAt: string;
+  vehicles: Vehicle[];
+  events: VehicleEvent[];
+  fuelEntries: FuelEntry[];
+  reminders: Reminder[];
+}

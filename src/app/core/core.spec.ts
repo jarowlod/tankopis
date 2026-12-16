@@ -1,0 +1,52 @@
+import { csvToRecords, eventsToCsv, parseBackup, parseCsv } from './csv';
+import { TimelineItem, Vehicle } from './models';
+import { computeStats } from './stats';
+
+const ev = (p: Partial<TimelineItem>): TimelineItem =>
+  ({ id: crypto.randomUUID(), vehicleId: 'v1', type: 'FUEL', date: '2026-01-01', odometer: null, cost: null, note: null, ...p }) as TimelineItem;
+
+describe('computeStats', () => {
+  it('liczy spalanie od pełna do pełna, z dolewką pomiędzy', () => {
+    const s = computeStats([
+      ev({ date: '2026-01-01', odometer: 1000, liters: 40, fullTank: 1, cost: 240 }), // baseline, not counted
+      ev({ date: '2026-01-10', odometer: 1300, liters: 10, fullTank: 0, cost: 60 }),
+      ev({ date: '2026-01-20', odometer: 1500, liters: 20, fullTank: 1, cost: 120 }),
+      ev({ type: 'SERVICE', date: '2026-01-25', odometer: 1500, cost: 500 }),
+    ]);
+    expect(s.avgConsumption).toBeCloseTo(6, 5); // 30 l / 500 km
+    expect(s.distance).toBe(500);
+    expect(s.totalCost).toBe(920);
+    expect(s.costByType.FUEL).toBe(420);
+    expect(s.fillUps).toBe(3);
+  });
+
+  it('bez dwóch pełnych tankowań nie zgaduje spalania', () => {
+    expect(computeStats([ev({ odometer: 100, liters: 30, fullTank: 1 })]).avgConsumption).toBeNull();
+  });
+});
+
+describe('CSV', () => {
+  const vehicles: Vehicle[] = [{ id: 'v1', name: 'Octavia', make: null, model: null, plate: null, fuelType: null, createdAt: '' }];
+
+  it('eksport i ponowny import dają te same dane', () => {
+    const csv = eventsToCsv(vehicles, [ev({ odometer: 1200, liters: 40.5, pricePerLiter: 6.19, fullTank: 0, cost: 250.7, note: 'Orlen; "A2"\nwiersz 2' })]);
+    const r = csvToRecords(csv, vehicles);
+    expect(r.skipped).toEqual([]);
+    expect(r.vehicles).toEqual([]);
+    expect(r.events[0]).toEqual(jasmine.objectContaining({ vehicleId: 'v1', type: 'FUEL', odometer: 1200, cost: 250.7, note: 'Orlen; "A2"\nwiersz 2' }));
+    expect(r.fuel[0]).toEqual(jasmine.objectContaining({ liters: 40.5, pricePerLiter: 6.19, fullTank: 0 }));
+  });
+
+  it('przecinek jako separator, przecinek dziesiętny w ";", nowe pojazdy, złe wiersze pomijane', () => {
+    expect(parseCsv('a,b\n1,2')).toEqual([['a', 'b'], ['1', '2']]);
+    const r = csvToRecords('vehicle;type;date;liters;cost\nFiat;fuel;2026-02-01;30,5;180\nFiat;XXX;2026-02-02;;\nFiat;SERVICE;02.03.2026;;\n', vehicles);
+    expect(r.vehicles.length).toBe(1);
+    expect(r.events.length).toBe(1);
+    expect(r.fuel[0].liters).toBe(30.5);
+    expect(r.skipped).toEqual([3, 4]);
+  });
+
+  it('odrzuca obcy JSON', () => {
+    expect(() => parseBackup('{"foo":1}')).toThrowError(/kopia/);
+  });
+});

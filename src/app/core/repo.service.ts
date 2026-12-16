@@ -1,0 +1,97 @@
+import { inject, Injectable, signal } from '@angular/core';
+import { capSQLiteSet } from '@capacitor-community/sqlite';
+import { DbService } from './db.service';
+import { Backup, FuelEntry, Reminder, TimelineItem, Vehicle, VehicleEvent } from './models';
+
+const TIMELINE_SQL = `SELECT e.*, f.liters, f.pricePerLiter, f.fullTank
+  FROM event e LEFT JOIN fuel_entry f ON f.eventId = e.id`;
+
+export type NewEvent = Omit<VehicleEvent, 'id'>;
+export type NewFuel = Omit<FuelEntry, 'eventId'>;
+
+/** App data access. Vehicles are kept in a signal; per-vehicle data is loaded on demand. */
+@Injectable({ providedIn: 'root' })
+export class RepoService {
+  private readonly db = inject(DbService);
+  readonly vehicles = signal<Vehicle[]>([]);
+
+  async loadVehicles(): Promise<void> {
+    this.vehicles.set(await this.db.query<Vehicle>('SELECT * FROM vehicle ORDER BY name COLLATE NOCASE'));
+  }
+
+  async addVehicle(v: Omit<Vehicle, 'id' | 'createdAt'>): Promise<Vehicle> {
+    const row: Vehicle = { ...v, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
+    await this.db.runSet([insert('vehicle', row)]);
+    await this.loadVehicles();
+    return row;
+  }
+
+  async deleteVehicle(id: string): Promise<void> {
+    await this.db.run('DELETE FROM vehicle WHERE id = ?', [id]);
+    await this.loadVehicles();
+  }
+
+  timeline(vehicleId: string): Promise<TimelineItem[]> {
+    return this.db.query<TimelineItem>(`${TIMELINE_SQL} WHERE e.vehicleId = ? ORDER BY e.date DESC, e.odometer DESC`, [vehicleId]);
+  }
+
+  async addEvent(e: NewEvent, fuel?: NewFuel): Promise<void> {
+    const id = crypto.randomUUID();
+    const set = [insert('event', { ...e, id })];
+    if (e.type === 'FUEL' && fuel) set.push(insert('fuel_entry', { ...fuel, eventId: id }));
+    await this.db.runSet(set);
+  }
+
+  deleteEvent(id: string): Promise<void> {
+    return this.db.run('DELETE FROM event WHERE id = ?', [id]);
+  }
+
+  async exportAll(): Promise<Backup> {
+    const [vehicles, events, fuelEntries, reminders] = await Promise.all([
+      this.db.query<Vehicle>('SELECT * FROM vehicle'),
+      this.db.query<VehicleEvent>('SELECT * FROM event ORDER BY date'),
+      this.db.query<FuelEntry>('SELECT * FROM fuel_entry'),
+      this.db.query<Reminder>('SELECT * FROM reminder'),
+    ]);
+    return { app: 'tankopis', version: 1, exportedAt: new Date().toISOString(), vehicles, events, fuelEntries, reminders };
+  }
+
+  /** Replaces all data with the backup, in one transaction. */
+  async replaceAll(b: Backup): Promise<void> {
+    await this.db.runSet([
+      ...(['fuel_entry', 'reminder', 'event', 'vehicle'] as const).map(t => ({ statement: `DELETE FROM ${t}`, values: [] })),
+      ...b.vehicles.map(r => insert('vehicle', r)),
+      ...b.events.map(r => insert('event', r)),
+      ...b.fuelEntries.map(r => insert('fuel_entry', r)),
+      ...b.reminders.map(r => insert('reminder', r)),
+    ]);
+    await this.loadVehicles();
+  }
+
+  /** Appends rows (from CSV import) in one transaction. */
+  async appendAll(vehicles: Vehicle[], events: VehicleEvent[], fuel: FuelEntry[]): Promise<void> {
+    await this.db.runSet([
+      ...vehicles.map(r => insert('vehicle', r)),
+      ...events.map(r => insert('event', r)),
+      ...fuel.map(r => insert('fuel_entry', r)),
+    ]);
+    await this.loadVehicles();
+  }
+}
+
+const COLUMNS = {
+  vehicle: ['id', 'name', 'make', 'model', 'plate', 'fuelType', 'createdAt'],
+  event: ['id', 'vehicleId', 'type', 'date', 'odometer', 'cost', 'note'],
+  fuel_entry: ['eventId', 'liters', 'pricePerLiter', 'fullTank'],
+  reminder: ['id', 'vehicleId', 'title', 'dueDate', 'dueOdometer', 'done'],
+} as const;
+
+// Fixed column list: imported JSON may carry any keys, so they never reach the SQL text.
+function insert(table: keyof typeof COLUMNS, row: object): capSQLiteSet {
+  const cols = COLUMNS[table];
+  const r = row as Record<string, unknown>;
+  return {
+    statement: `INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
+    values: cols.map(c => r[c] ?? null),
+  };
+}
