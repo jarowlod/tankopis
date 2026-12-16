@@ -1,6 +1,6 @@
 import { csvToRecords, eventsToCsv, parseBackup, parseCsv } from './csv';
 import { TimelineItem, Vehicle } from './models';
-import { computeStats } from './stats';
+import { computeStats, fullTankSegments } from './stats';
 
 const ev = (p: Partial<TimelineItem>): TimelineItem =>
   ({ id: crypto.randomUUID(), vehicleId: 'v1', type: 'FUEL', date: '2026-01-01', odometer: null, cost: null, note: null, ...p }) as TimelineItem;
@@ -18,6 +18,14 @@ describe('computeStats', () => {
     expect(s.totalCost).toBe(920);
     expect(s.costByType.FUEL).toBe(420);
     expect(s.fillUps).toBe(3);
+  });
+
+  it('podaje spalanie przy tankowaniu zamykającym odcinek', () => {
+    const close = ev({ date: '2026-01-20', odometer: 1500, liters: 20, fullTank: 1 });
+    const seg = fullTankSegments([ev({ date: '2026-01-01', odometer: 1000, liters: 40, fullTank: 1 }),
+      ev({ date: '2026-01-10', odometer: 1300, liters: 10, fullTank: 0 }), close]);
+    expect(seg.size).toBe(1);
+    expect(seg.get(close.id)!.consumption).toBeCloseTo(6, 5);
   });
 
   it('bez dwóch pełnych tankowań nie zgaduje spalania', () => {

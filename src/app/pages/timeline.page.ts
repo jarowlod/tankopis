@@ -7,7 +7,7 @@ import {
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
 import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, TimelineItem } from '../core/models';
-import { computeStats } from '../core/stats';
+import { computeStats, fullTankSegments } from '../core/stats';
 import { openVehicleDialog } from './vehicle-dialog';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
 
@@ -60,7 +60,12 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
                   </p>
                   @if (e.note) { <p class="note">{{ e.note }}</p> }
                 </ion-label>
-                @if (e.cost != null) { <span slot="end" class="cost">{{ e.cost | number: '1.2-2' }} zł</span> }
+                <div slot="end" class="end">
+                  @if (e.cost != null) { <span class="cost">{{ e.cost | number: '1.2-2' }} zł</span> }
+                  @if (segments().get(e.id); as seg) {
+                    <span class="cons" [title]="(seg.km | number: '1.0-0') + ' km od poprzedniego pełnego'">{{ seg.consumption | number: '1.1-1' }} l/100</span>
+                  }
+                </div>
               </ion-item>
               <ion-item-options side="end">
                 <ion-item-option color="danger" (click)="remove(e)"><ion-icon slot="icon-only" name="trash-outline" /></ion-item-option>
@@ -93,7 +98,10 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
     ion-item { --background: transparent; --padding-start: 12px; }
     ion-item-sliding { background: transparent; }
     .tk-badge { position: relative; z-index: 1; }
+    .end { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
     .cost { font-weight: 700; white-space: nowrap; }
+    .cons { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+      color: #fff; background: var(--cat-fuel, #0ea5e9); }
     .note { font-style: italic; }
   `,
 })
@@ -106,6 +114,7 @@ export class TimelinePage {
   readonly items = signal<TimelineItem[]>([]);
   readonly vehicle = computed(() => this.repo.vehicles().find(v => v.id === this.id()));
   readonly stats = computed(() => computeStats(this.items()));
+  readonly segments = computed(() => fullTankSegments(this.items()));
   readonly lastOdometer = computed(() => {
     const odos = this.items().map(e => e.odometer).filter((o): o is number => o != null);
     return odos.length ? Math.max(...odos) : null;
