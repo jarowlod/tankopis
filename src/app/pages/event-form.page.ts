@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -23,7 +23,7 @@ const QUICK_TYPES = 5;
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start"><ion-back-button [defaultHref]="'/vehicle/' + id()" text="" /></ion-buttons>
-        <ion-title>{{ labels[type()] }}</ion-title>
+        <ion-title>{{ eventId() ? 'Edycja: ' : '' }}{{ labels[type()] }}</ion-title>
       </ion-toolbar>
     </ion-header>
     <ion-content>
@@ -106,8 +106,11 @@ const QUICK_TYPES = 5;
     .calculated { --background: color-mix(in srgb, var(--ion-color-primary) 8%, transparent); }
   `,
 })
-export class EventFormPage {
+export class EventFormPage implements OnInit {
   readonly id = input.required<string>();
+  /** Set when editing an existing event (route vehicle/:id/event/:eventId). */
+  readonly eventId = input<string>();
+  private readonly editing = signal<TimelineItem | null>(null);
   private readonly repo = inject(RepoService);
   private readonly nav = inject(NavController);
   readonly labels = EVENT_LABELS;
@@ -149,12 +152,27 @@ export class EventFormPage {
       t === 'FUEL' ? liters.enable() : liters.disable();
     });
     effect(() => {
-      const [id, type] = [this.id(), this.type()];
-      this.repo.lastEvent(id, type).then(p => this.previous.set(p));
+      const [id, type, editing] = [this.id(), this.type(), this.editing()];
+      if (this.eventId() && !editing) return; // wait until the edited event is loaded
+      this.repo.lastEvent(id, type, editing ?? undefined).then(p => this.previous.set(p));
     });
     for (const f of FUEL_FIELDS) {
       this.form.controls[f].valueChanges.subscribe(v => this.onFuelInput(f, num(v)));
     }
+  }
+
+  async ngOnInit() {
+    const eventId = this.eventId();
+    if (!eventId) return;
+    const e = await this.repo.getEvent(eventId);
+    if (!e) return this.nav.back();
+    const c = this.form.controls;
+    c.type.setValue(e.type);
+    this.form.patchValue({ date: e.date, odometer: e.odometer, liters: e.liters ?? null, pricePerLiter: e.pricePerLiter ?? null,
+      fullTank: e.fullTank !== 0, cost: e.cost, note: e.note ?? '' }, { emitEvent: false });
+    // Editing liters then recalculates cost at the kept price, like a fresh entry.
+    this.recent = FUEL_FIELDS.filter(f => f !== 'liters' && num(c[f].value) != null).reverse();
+    this.editing.set(e);
   }
 
   /** Leaving an empty field keeps the suggestion shown in it (the previous operation's value) as if typed. */
@@ -181,10 +199,10 @@ export class EventFormPage {
     const v = this.form.getRawValue();
     const fuel = v.type === 'FUEL';
     const liters = num(v.liters);
-    await this.repo.addEvent(
-      { vehicleId: this.id(), type: v.type!, date: v.date!, odometer: num(v.odometer), cost: num(v.cost), note: v.note?.trim() || null },
-      fuel && liters != null ? { liters, pricePerLiter: num(v.pricePerLiter), fullTank: v.fullTank ? 1 : 0 } : undefined,
-    );
+    const event = { vehicleId: this.id(), type: v.type!, date: v.date!, odometer: num(v.odometer), cost: num(v.cost), note: v.note?.trim() || null };
+    const fuelEntry = fuel && liters != null ? { liters, pricePerLiter: num(v.pricePerLiter), fullTank: v.fullTank ? 1 : 0 } : undefined;
+    const editing = this.editing();
+    await (editing ? this.repo.updateEvent(editing.id, event, fuelEntry) : this.repo.addEvent(event, fuelEntry));
     this.nav.back();
   }
 }

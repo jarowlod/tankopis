@@ -41,10 +41,28 @@ export class RepoService {
     return this.db.query<TimelineItem>(`${TIMELINE_SQL} WHERE e.vehicleId = ? ORDER BY e.date DESC, e.odometer DESC`, [vehicleId]);
   }
 
-  async lastEvent(vehicleId: string, type: string): Promise<TimelineItem | null> {
+  /** Latest event of the type; when editing, the latest one before the edited event. */
+  async lastEvent(vehicleId: string, type: string, before?: VehicleEvent): Promise<TimelineItem | null> {
     const rows = await this.db.query<TimelineItem>(
-      `${TIMELINE_SQL} WHERE e.vehicleId = ? AND e.type = ? ORDER BY e.date DESC, e.odometer DESC LIMIT 1`, [vehicleId, type]);
+      `${TIMELINE_SQL} WHERE e.vehicleId = ? AND e.type = ? AND e.id != ? AND e.date <= ?
+       ORDER BY e.date DESC, e.odometer DESC LIMIT 1`,
+      [vehicleId, type, before?.id ?? '', before?.date ?? '9999-12-31']);
     return rows[0] ?? null;
+  }
+
+  async getEvent(id: string): Promise<TimelineItem | null> {
+    return (await this.db.query<TimelineItem>(`${TIMELINE_SQL} WHERE e.id = ?`, [id]))[0] ?? null;
+  }
+
+  /** Replaces the event's fields and its fuel entry (dropped when the type is no longer FUEL). */
+  async updateEvent(id: string, e: NewEvent, fuel?: NewFuel): Promise<void> {
+    const set: capSQLiteSet[] = [
+      { statement: 'UPDATE event SET type = ?, date = ?, odometer = ?, cost = ?, note = ? WHERE id = ?',
+        values: [e.type, e.date, e.odometer, e.cost, e.note, id] },
+      { statement: 'DELETE FROM fuel_entry WHERE eventId = ?', values: [id] },
+    ];
+    if (e.type === 'FUEL' && fuel) set.push(insert('fuel_entry', { ...fuel, eventId: id }));
+    await this.db.runSet(set);
   }
 
   async addEvent(e: NewEvent, fuel?: NewFuel): Promise<void> {

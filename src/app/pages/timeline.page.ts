@@ -49,7 +49,7 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
         <ion-list lines="none" class="timeline">
           @for (e of g.items; track e.id; let i = $index) {
             <ion-item-sliding class="tk-anim" [style.animation-delay.ms]="i * 30">
-              <ion-item>
+              <ion-item button [detail]="false" [routerLink]="['/vehicle', id(), 'event', e.id]">
                 <span slot="start" class="tk-badge" [style.--cat]="colors[e.type]"><ion-icon [name]="icons[e.type]" /></span>
                 <ion-label>
                   <h2><strong>{{ labels[e.type] }}</strong></h2>
