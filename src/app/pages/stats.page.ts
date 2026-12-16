@@ -1,17 +1,18 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import {
-  IonBackButton, IonButtons, IonContent, IonHeader, IonIcon, IonTitle, IonToolbar,
+  IonBackButton, IonButtons, IonContent, IonHeader, IonIcon, IonLabel, IonSegment, IonSegmentButton, IonTitle, IonToolbar,
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
-import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, TimelineItem } from '../core/models';
-import { computeStats } from '../core/stats';
+import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, EventType, TimelineItem } from '../core/models';
+import { computeStats, fullTankSegments } from '../core/stats';
+import { ChartPoint, DateChartComponent } from './date-chart.component';
 
 @Component({
   selector: 'app-stats',
   standalone: true,
   imports: [
-    DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonIcon,
+    DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonIcon, IonSegment, IonSegmentButton, IonLabel, DateChartComponent,
   ],
   template: `
     <ion-header>
@@ -34,17 +35,32 @@ import { computeStats } from '../core/stats';
       <div class="tk-card bars tk-anim" style="animation-delay: 120ms">
         <h3>Koszty wg rodzaju</h3>
         @for (row of byType(); track row.type) {
-          <div class="bar-row" [style.--cat]="colors[row.type]">
+          <button type="button" class="bar-row" [class.active]="selected() === row.type" [attr.aria-pressed]="selected() === row.type"
+            [style.--cat]="colors[row.type]" (click)="select(row.type)">
             <span class="tk-badge sm"><ion-icon [name]="icons[row.type]" /></span>
             <div class="bar-body">
               <div class="bar-label"><span>{{ labels[row.type] }}</span><b>{{ row.cost | number: '1.2-2' }} zł</b></div>
               <div class="bar"><div class="fill" [style.width.%]="row.pct"></div></div>
             </div>
-          </div>
+          </button>
         } @empty {
           <p class="muted">Brak kosztów do pokazania.</p>
         }
+        @if (byType().length && !selected()) { <p class="muted hint">Kliknij kategorię, aby zobaczyć wykres w czasie.</p> }
       </div>
+      @if (selected(); as t) {
+        <div class="tk-card chart tk-anim" [style.--cat]="colors[t]">
+          <h3><span class="tk-badge sm"><ion-icon [name]="icons[t]" /></span> {{ labels[t] }} w czasie</h3>
+          @if (t === 'FUEL') {
+            <ion-segment [value]="metric()" (ionChange)="metric.set($any($event.detail.value))">
+              <ion-segment-button value="cost"><ion-label>Koszt</ion-label></ion-segment-button>
+              <ion-segment-button value="consumption"><ion-label>Spalanie</ion-label></ion-segment-button>
+              <ion-segment-button value="price"><ion-label>Cena/l</ion-label></ion-segment-button>
+            </ion-segment>
+          }
+          <app-date-chart [points]="series().points" [unit]="series().unit" [color]="colors[t]" />
+        </div>
+      }
       <p class="ion-padding-horizontal muted"><small>Spalanie liczone metodą „od pełna do pełna”: potrzeba co najmniej dwóch tankowań do pełna z przebiegiem.</small></p>
     </ion-content>
   `,
@@ -55,7 +71,14 @@ import { computeStats } from '../core/stats';
     .tile b { font-size: 1.05rem; }
     .tile span { font-size: 0.75rem; color: var(--ion-color-medium); }
     .bars { padding: 4px 16px 12px; }
-    .bar-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+    .bar-row { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: center; gap: 12px;
+      margin: 4px 0; padding: 6px 8px; border-radius: 12px; transition: background .15s; }
+    .bar-row:hover, .bar-row.active { background: color-mix(in srgb, var(--cat) 10%, transparent); }
+    .bar-row:focus-visible { outline: 2px solid var(--cat); }
+    .hint { font-size: 0.8rem; text-align: center; }
+    .chart { padding: 4px 16px 14px; }
+    .chart h3 { display: flex; align-items: center; gap: 10px; }
+    ion-segment { margin-bottom: 12px; }
     .tk-badge.sm { width: 32px; height: 32px; font-size: 16px; }
     .bar-body { flex: 1; }
     .bar-label { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 4px; }
@@ -78,9 +101,28 @@ export class StatsPage {
       .map(t => ({ type: t, cost: c[t]!, pct: (c[t]! / max) * 100 }))
       .sort((a, b) => b.cost - a.cost);
   });
+  readonly selected = signal<EventType | null>(null);
+  readonly metric = signal<'cost' | 'consumption' | 'price'>('cost');
+  readonly series = computed((): { points: ChartPoint[]; unit: string } => {
+    const t = this.selected();
+    const asc = this.items().filter(e => e.type === t).sort((a, b) => a.date.localeCompare(b.date));
+    if (t === 'FUEL' && this.metric() === 'consumption') {
+      const seg = fullTankSegments(this.items());
+      return { unit: 'l/100 km', points: asc.filter(e => seg.has(e.id)).map(e => ({ date: e.date, value: seg.get(e.id)!.consumption })) };
+    }
+    if (t === 'FUEL' && this.metric() === 'price') {
+      return { unit: 'zł/l', points: asc.filter(e => e.pricePerLiter != null).map(e => ({ date: e.date, value: e.pricePerLiter! })) };
+    }
+    return { unit: 'zł', points: asc.filter(e => e.cost != null).map(e => ({ date: e.date, value: e.cost! })) };
+  });
   readonly labels = EVENT_LABELS;
   readonly icons = EVENT_ICONS;
   readonly colors = EVENT_COLORS;
+
+  select(t: EventType) {
+    this.selected.set(this.selected() === t ? null : t);
+    this.metric.set('cost');
+  }
 
   async ionViewWillEnter() {
     this.items.set(await this.repo.timeline(this.id()));
