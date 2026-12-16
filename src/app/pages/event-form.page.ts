@@ -60,22 +60,22 @@ const QUICK_TYPES = 5;
         <ion-list lines="full" class="tk-card fields">
           <ion-item><ion-input label="Data" labelPlacement="stacked" type="date" formControlName="date" /></ion-item>
           <ion-item><ion-input label="Przebieg (km)" labelPlacement="stacked" type="number" inputmode="numeric" min="0"
-            formControlName="odometer" [placeholder]="previous()?.odometer ?? ''" /></ion-item>
+            formControlName="odometer" (ionBlur)="acceptHint('odometer')" [placeholder]="previous()?.odometer ?? ''" /></ion-item>
           @if (isFuel()) {
             <ion-item [class.calculated]="calculated() === 'liters'"><ion-input label="Ilość (l)" labelPlacement="stacked" type="number"
-              inputmode="decimal" step="any" min="0" formControlName="liters" [placeholder]="previous()?.liters ?? ''"
+              inputmode="decimal" step="any" min="0" formControlName="liters" (ionBlur)="acceptHint('liters')" [placeholder]="previous()?.liters ?? ''"
               [helperText]="calculated() === 'liters' ? 'wyliczone' : ''" /></ion-item>
             <ion-item [class.calculated]="calculated() === 'pricePerLiter'"><ion-input label="Cena za litr (zł)" labelPlacement="stacked"
-              type="number" inputmode="decimal" step="any" min="0" formControlName="pricePerLiter" [placeholder]="previous()?.pricePerLiter ?? ''"
+              type="number" inputmode="decimal" step="any" min="0" formControlName="pricePerLiter" (ionBlur)="acceptHint('pricePerLiter')" [placeholder]="previous()?.pricePerLiter ?? ''"
               [helperText]="calculated() === 'pricePerLiter' ? 'wyliczone' : ''" /></ion-item>
           }
           <ion-item [class.calculated]="calculated() === 'cost'"><ion-input label="Koszt (zł)" labelPlacement="stacked" type="number"
-            inputmode="decimal" step="any" min="0" formControlName="cost" [placeholder]="previous()?.cost ?? ''"
+            inputmode="decimal" step="any" min="0" formControlName="cost" (ionBlur)="acceptHint('cost')" [placeholder]="previous()?.cost ?? ''"
             [helperText]="calculated() === 'cost' ? 'wyliczone' : isFuel() ? 'Podaj dwie z trzech wartości, trzecia wyliczy się sama' : ''" /></ion-item>
           @if (isFuel()) {
             <ion-item><ion-toggle formControlName="fullTank">Do pełna</ion-toggle></ion-item>
           }
-          <ion-item lines="none"><ion-textarea label="Notatka" labelPlacement="stacked" formControlName="note" autoGrow
+          <ion-item lines="none"><ion-textarea label="Notatka" labelPlacement="stacked" formControlName="note" autoGrow (ionBlur)="acceptHint('note')"
             [placeholder]="previous()?.note ?? ''" /></ion-item>
         </ion-list>
         <div class="ion-padding">
@@ -155,6 +155,13 @@ export class EventFormPage {
     for (const f of FUEL_FIELDS) {
       this.form.controls[f].valueChanges.subscribe(v => this.onFuelInput(f, num(v)));
     }
+  }
+
+  /** Leaving an empty field keeps the suggestion shown in it (the previous operation's value) as if typed. */
+  acceptHint(field: 'odometer' | 'liters' | 'pricePerLiter' | 'cost' | 'note') {
+    const control = this.form.controls[field];
+    const hint = this.previous()?.[field];
+    if ((control.value == null || control.value === '') && hint != null) control.setValue(hint as never);
   }
 
   private onFuelInput(field: FuelField, value: number | null) {
