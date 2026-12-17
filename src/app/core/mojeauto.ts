@@ -12,9 +12,9 @@ export interface MojeautoImport {
 }
 
 // Mojeauto event kinds: 0 refuel, 1 expense, 2 service. Other kinds (e.g. income) are skipped.
-// Service cost types guessed from real data: 46 = technical inspection (98 zł), 28 = tyre change. shortcut: the
+// Service cost types guessed from real data: 18 = oil change, 46 = technical inspection (98 zł), 28 = tyre change. shortcut: the
 // file has only numeric ids, not names; add more ids here when a file shows them.
-const SERVICE_TYPES: Record<string, EventType> = { '46': 'INSPECTION', '28': 'TIRES' };
+const SERVICE_TYPES: Record<string, EventType> = { '18': 'OIL_CHANGE', '46': 'INSPECTION', '28': 'TIRES' };
 
 interface MaVehicle { id: string; name?: string; make?: string; model?: string; deleted?: boolean }
 interface MaEvent {

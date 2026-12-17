@@ -102,6 +102,7 @@ describe('parseMojeauto', () => {
         refuel: { amount: 10, unitPrice: 6.8, tankLevelAfter: null } },
       { id: 's1', vehicleId: vid, eventTypeId: 2, dateTime: '2024-04-12T10:00:00.000Z', odometer: 88221, totalCost: 98, notes: '', costs: [{ costTypeId: '46', sum: 98 }] },
       { id: 's2', vehicleId: vid, eventTypeId: 2, dateTime: '2024-07-28T10:00:00.000Z', odometer: 0, totalCost: 89, notes: 'Filtr', costs: [{ costTypeId: '1', sum: 89 }] },
+      { id: 'o1', vehicleId: vid, eventTypeId: 2, dateTime: '2024-10-20T10:00:00.000Z', odometer: 97838, totalCost: 196.41, notes: '', costs: [{ costTypeId: '18', sum: 196.41 }] },
       { id: 'x1', vehicleId: vid, eventTypeId: 1, dateTime: '2023-10-29T23:00:00.000Z', odometer: 0, totalCost: 3000, notes: '', costs: [] },
       { id: 'i1', vehicleId: vid, eventTypeId: 3, dateTime: '2024-01-01T10:00:00.000Z', totalCost: 10 },
       { id: 'd1', vehicleId: vid, eventTypeId: 0, deleted: true, dateTime: '2024-01-01T10:00:00.000Z' },
@@ -111,7 +112,7 @@ describe('parseMojeauto', () => {
   it('mapuje pojazd, tankowania, serwisy i wydatki', () => {
     const r = parseMojeauto(files);
     expect(r.vehicles.map(v => [v.id, v.name, v.make])).toEqual([[vid, 'Hyundai', 'TUCSON']]);
-    expect(r.events.map(e => [e.id, e.type])).toEqual([['f1', 'FUEL'], ['f2', 'FUEL'], ['s1', 'INSPECTION'], ['s2', 'SERVICE'], ['x1', 'OTHER']]);
+    expect(r.events.map(e => [e.id, e.type])).toEqual([['f1', 'FUEL'], ['f2', 'FUEL'], ['s1', 'INSPECTION'], ['s2', 'SERVICE'], ['o1', 'OIL_CHANGE'], ['x1', 'OTHER']]);
     expect(r.events[0].note).toBe('Bp');
     expect(r.events[3].odometer).toBeNull();
     expect(r.fuel).toEqual([

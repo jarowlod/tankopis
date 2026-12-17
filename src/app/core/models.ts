@@ -1,8 +1,9 @@
-export const EVENT_TYPES = ['FUEL', 'SERVICE', 'REPAIR', 'INSPECTION', 'INSURANCE', 'TIRES', 'OTHER'] as const;
+export const EVENT_TYPES = ['FUEL', 'OIL_CHANGE', 'SERVICE', 'REPAIR', 'INSPECTION', 'INSURANCE', 'TIRES', 'OTHER'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export const EVENT_LABELS: Record<EventType, string> = {
   FUEL: 'Tankowanie',
+  OIL_CHANGE: 'Wymiana oleju',
   SERVICE: 'Serwis',
   REPAIR: 'Naprawa',
   INSPECTION: 'Przegląd',
@@ -13,6 +14,7 @@ export const EVENT_LABELS: Record<EventType, string> = {
 
 export const EVENT_ICONS: Record<EventType, string> = {
   FUEL: 'water-outline',
+  OIL_CHANGE: 'flask-outline',
   SERVICE: 'construct-outline',
   REPAIR: 'hammer-outline',
   INSPECTION: 'clipboard-outline',
@@ -23,6 +25,7 @@ export const EVENT_ICONS: Record<EventType, string> = {
 
 export const EVENT_COLORS: Record<EventType, string> = {
   FUEL: '#0ea5e9',
+  OIL_CHANGE: '#a16207',
   SERVICE: '#f59e0b',
   REPAIR: '#ef4444',
   INSPECTION: '#8b5cf6',

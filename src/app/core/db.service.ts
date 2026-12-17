@@ -6,17 +6,19 @@ import { EVENT_TYPES } from './models';
 
 const DB_NAME = 'tankopis';
 
-// shortcut: schema is CREATE IF NOT EXISTS only; add PRAGMA user_version migrations before the first schema change after release.
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS vehicle (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, make TEXT, model TEXT, plate TEXT, fuelType TEXT, createdAt TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS event (
+const EVENT_TABLE = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   id TEXT PRIMARY KEY,
   vehicleId TEXT NOT NULL REFERENCES vehicle(id) ON DELETE CASCADE,
   type TEXT NOT NULL CHECK (type IN (${EVENT_TYPES.map(t => `'${t}'`).join(',')})),
   date TEXT NOT NULL, odometer REAL, cost REAL, note TEXT
+);`;
+
+// shortcut: CREATE IF NOT EXISTS plus the event-type rebuild below; add PRAGMA user_version migrations for other column changes.
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS vehicle (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, make TEXT, model TEXT, plate TEXT, fuelType TEXT, createdAt TEXT NOT NULL
 );
+${EVENT_TABLE('event')}
 CREATE INDEX IF NOT EXISTS ix_event_vehicle_date ON event(vehicleId, date);
 CREATE TABLE IF NOT EXISTS fuel_entry (
   eventId TEXT PRIMARY KEY REFERENCES event(id) ON DELETE CASCADE,
@@ -27,6 +29,10 @@ CREATE TABLE IF NOT EXISTS reminder (
   vehicleId TEXT NOT NULL REFERENCES vehicle(id) ON DELETE CASCADE,
   title TEXT NOT NULL, dueDate TEXT, dueOdometer REAL, done INTEGER NOT NULL DEFAULT 0
 );`;
+
+// One-time move when the "Wymiana oleju" category appeared: services whose note talks about oil.
+const OIL_CHANGE_FROM_SERVICE = `UPDATE event SET type = 'OIL_CHANGE' WHERE type = 'SERVICE'
+  AND (lower(note) LIKE '%olej%' OR lower(note) LIKE '%oil%' OR replace(lower(note), '-', '') LIKE '%5w30%');`;
 
 /** Thin wrapper over @capacitor-community/sqlite: native SQLite on Android, jeep-sqlite (sql.js + IndexedDB) in the browser. */
 @Injectable({ providedIn: 'root' })
@@ -55,7 +61,30 @@ export class DbService {
     await this.db.open();
     await this.db.execute('PRAGMA foreign_keys = ON;', false);
     await this.db.execute(SCHEMA);
+    await this.addMissingEventTypes();
     await this.persist();
+  }
+
+  /**
+   * SQLite cannot change a CHECK constraint, so when EVENT_TYPES gained a type the event table is rebuilt
+   * (SQLite's documented 12-step procedure; foreign keys off so dropping the old table does not cascade to fuel entries).
+   */
+  private async addMissingEventTypes(): Promise<void> {
+    const [table] = await this.query<{ sql: string }>(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'event'`);
+    if (EVENT_TYPES.every(t => table.sql.includes(`'${t}'`))) return;
+    await this.db.execute('PRAGMA foreign_keys = OFF;', false);
+    try {
+      await this.db.execute(`
+        DROP TABLE IF EXISTS event_new;
+        ${EVENT_TABLE('event_new')}
+        INSERT INTO event_new (id, vehicleId, type, date, odometer, cost, note) SELECT id, vehicleId, type, date, odometer, cost, note FROM event;
+        DROP TABLE event;
+        ALTER TABLE event_new RENAME TO event;
+        CREATE INDEX IF NOT EXISTS ix_event_vehicle_date ON event(vehicleId, date);
+        ${table.sql.includes("'OIL_CHANGE'") ? '' : OIL_CHANGE_FROM_SERVICE}`);
+    } finally {
+      await this.db.execute('PRAGMA foreign_keys = ON;', false);
+    }
   }
 
   async query<T>(sql: string, values: unknown[] = []): Promise<T[]> {

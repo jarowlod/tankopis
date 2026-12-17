@@ -6,7 +6,7 @@ import {
   IonItemOption, IonItemOptions, IonItemSliding, IonLabel, IonList, IonTitle, IonToolbar, NavController,
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
-import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, TimelineItem } from '../core/models';
+import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, EventType, TimelineItem } from '../core/models';
 import { computeStats, fullTankSegments } from '../core/stats';
 import { openVehicleDialog } from './vehicle-dialog';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
@@ -40,6 +40,16 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
         <div><div class="val">{{ s.avgConsumption != null ? (s.avgConsumption | number: '1.1-1') : '—' }}</div><div class="lbl">l/100 km</div></div>
         <div><div class="val">{{ s.totalCost | number: '1.0-0' }} zł</div><div class="lbl">wydano łącznie</div></div>
       </div>
+
+      @if (presentTypes().length > 1) {
+        <div class="filters" role="group" aria-label="Filtruj po kategorii">
+          <button type="button" class="chip" [class.on]="!filter().size" [attr.aria-pressed]="!filter().size" (click)="filter.set(empty)">Wszystkie</button>
+          @for (t of presentTypes(); track t) {
+            <button type="button" class="chip" [class.on]="filter().has(t)" [attr.aria-pressed]="filter().has(t)" [style.--cat]="colors[t]"
+              (click)="toggle(t)"><ion-icon [name]="icons[t]" /> {{ labels[t] }} <span class="n">{{ counts()[t] }}</span></button>
+          }
+        </div>
+      }
 
       @for (g of groups(); track g.month) {
         <div class="month tk-anim">
@@ -88,6 +98,15 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
   styles: `
     .picker { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
     .picker ion-icon { font-size: 16px; }
+    .filters { display: flex; gap: 8px; overflow-x: auto; padding: 14px 16px 2px; scrollbar-width: none; }
+    .chip { all: unset; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      font-size: 0.85rem; background: var(--ion-item-background, #fff); box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      border: 1.5px solid transparent; transition: background .15s, color .15s, border-color .15s; }
+    .chip ion-icon { color: var(--cat, var(--ion-color-primary)); }
+    .chip .n { font-size: 0.75rem; opacity: 0.6; }
+    .chip.on { background: var(--cat, var(--ion-color-primary)); color: #fff; }
+    .chip.on ion-icon { color: #fff; }
+    .chip:focus-visible { border-color: var(--ion-color-primary); }
     app-vehicle-avatar.sm { width: 30px; height: 30px; }
     .month { display: flex; justify-content: space-between; padding: 18px 20px 6px; font-size: 0.8rem; font-weight: 600;
       text-transform: uppercase; letter-spacing: 0.05em; color: var(--ion-color-medium); }
@@ -119,9 +138,26 @@ export class TimelinePage {
     const odos = this.items().map(e => e.odometer).filter((o): o is number => o != null);
     return odos.length ? Math.max(...odos) : null;
   });
+  readonly empty = new Set<EventType>();
+  /** Selected categories; empty = show all. */
+  readonly filter = signal<Set<EventType>>(this.empty);
+  readonly counts = computed(() => {
+    const c: Partial<Record<EventType, number>> = {};
+    for (const e of this.items()) c[e.type] = (c[e.type] ?? 0) + 1;
+    return c;
+  });
+  readonly presentTypes = computed(() => EVENT_TYPES.filter(t => this.counts()[t]));
+  readonly visible = computed(() => (this.filter().size ? this.items().filter(e => this.filter().has(e.type)) : this.items()));
+
+  toggle(t: EventType) {
+    const next = new Set(this.filter());
+    next.has(t) ? next.delete(t) : next.add(t);
+    this.filter.set(next);
+  }
+
   readonly groups = computed(() => {
     const out: { month: string; total: number; items: TimelineItem[] }[] = [];
-    for (const e of this.items()) {
+    for (const e of this.visible()) {
       const month = e.date.slice(0, 7);
       if (out.at(-1)?.month !== month) out.push({ month, total: 0, items: [] });
       out.at(-1)!.items.push(e);
