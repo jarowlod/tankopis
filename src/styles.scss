@@ -90,3 +90,14 @@ ion-content { --background: var(--ion-background-color-step-50, #f4f6f8); }
 @media (prefers-reduced-motion: reduce) {
   .tk-anim { animation: none; }
 }
+
+/* Hover lift and press feedback for tappable cards and tiles. */
+.tk-hover, .tk-press { transition: transform .18s ease, box-shadow .18s ease; }
+@media (hover: hover) {
+  .tk-hover:hover, .tk-press:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12); }
+}
+.tk-hover:active, .tk-press:active { transform: scale(0.97); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) {
+  .tk-hover, .tk-press { transition: none; }
+  .tk-hover:hover, .tk-press:hover, .tk-hover:active, .tk-press:active { transform: none; }
+}

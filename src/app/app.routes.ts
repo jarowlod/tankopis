@@ -12,6 +12,8 @@ const openSingleVehicle = () => {
 export const routes: Routes = [
   { path: '', canActivate: [openSingleVehicle], loadComponent: () => import('./pages/vehicles.page').then(m => m.VehiclesPage) },
   { path: 'data', loadComponent: () => import('./pages/data.page').then(m => m.DataPage) },
+  { path: 'vehicle/new', loadComponent: () => import('./pages/vehicle-form.page').then(m => m.VehicleFormPage) },
+  { path: 'vehicle/:id/edit', loadComponent: () => import('./pages/vehicle-form.page').then(m => m.VehicleFormPage) },
   { path: 'vehicle/:id', loadComponent: () => import('./pages/timeline.page').then(m => m.TimelinePage) },
   { path: 'vehicle/:id/event/new', loadComponent: () => import('./pages/event-form.page').then(m => m.EventFormPage) },
   { path: 'vehicle/:id/event/:eventId', loadComponent: () => import('./pages/event-form.page').then(m => m.EventFormPage) },

@@ -2,13 +2,12 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
-  ActionSheetController, AlertController, IonBackButton, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem,
+  ActionSheetController, IonBackButton, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem,
   IonItemOption, IonItemOptions, IonItemSliding, IonLabel, IonList, IonTitle, IonToolbar, NavController,
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
 import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, EventType, TimelineItem } from '../core/models';
 import { computeStats, fullTankSegments } from '../core/stats';
-import { openVehicleDialog } from './vehicle-dialog';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
 
 @Component({
@@ -29,6 +28,7 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
           </button>
         </ion-title>
         <ion-buttons slot="end">
+          <ion-button [routerLink]="['/vehicle', id(), 'edit']" aria-label="Edytuj pojazd"><ion-icon slot="icon-only" name="create-outline" /></ion-button>
           <ion-button [routerLink]="['/vehicle', id(), 'stats']" aria-label="Statystyki"><ion-icon slot="icon-only" name="stats-chart-outline" /></ion-button>
         </ion-buttons>
       </ion-toolbar>
@@ -141,7 +141,6 @@ export class TimelinePage {
   readonly id = input.required<string>();
   private readonly repo = inject(RepoService);
   private readonly sheets = inject(ActionSheetController);
-  private readonly alerts = inject(AlertController);
   private readonly nav = inject(NavController);
   readonly items = signal<TimelineItem[]>([]);
   readonly vehicle = computed(() => this.repo.vehicles().find(v => v.id === this.id()));
@@ -212,7 +211,7 @@ export class TimelinePage {
           icon: 'car-sport-outline',
           handler: () => { if (v.id !== this.id()) this.nav.navigateRoot(['/vehicle', v.id]); },
         })),
-        { text: 'Edytuj ten pojazd', icon: 'create-outline', handler: () => { openVehicleDialog(this.alerts, this.repo, this.vehicle()); } },
+        { text: 'Edytuj ten pojazd', icon: 'create-outline', handler: () => { this.nav.navigateForward(['/vehicle', this.id(), 'edit']); } },
         { text: 'Wszystkie pojazdy', icon: 'list-outline', handler: () => { this.nav.navigateRoot('/'); } },
         { text: 'Anuluj', role: 'cancel' },
       ],

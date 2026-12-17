@@ -1,12 +1,11 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  AlertController, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem,
+  AlertController, NavController, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem,
   IonItemOption, IonItemOptions, IonItemSliding, IonLabel, IonList, IonTitle, IonToolbar,
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
 import { Vehicle } from '../core/models';
-import { openVehicleDialog } from './vehicle-dialog';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
 
 @Component({
@@ -28,7 +27,7 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
     <ion-content>
       <ion-list lines="none" class="list">
         @for (v of repo.vehicles(); track v.id; let i = $index) {
-          <ion-item-sliding class="tk-card tk-anim" [style.animation-delay.ms]="i * 40">
+          <ion-item-sliding class="tk-card tk-anim tk-hover" [style.animation-delay.ms]="i * 40">
             <ion-item [routerLink]="['/vehicle', v.id]" detail>
               <app-vehicle-avatar slot="start" [vehicle]="v" />
               <ion-label>
@@ -62,17 +61,18 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
 export class VehiclesPage {
   readonly repo = inject(RepoService);
   private readonly alerts = inject(AlertController);
+  private readonly nav = inject(NavController);
 
   subtitle(v: Vehicle) {
     return [v.make, v.model, v.plate].filter(Boolean).join(' · ');
   }
 
   add() {
-    return openVehicleDialog(this.alerts, this.repo);
+    this.nav.navigateForward('/vehicle/new');
   }
 
   edit(v: Vehicle) {
-    return openVehicleDialog(this.alerts, this.repo, v);
+    this.nav.navigateForward(['/vehicle', v.id, 'edit']);
   }
 
   async remove(v: Vehicle) {
