@@ -56,7 +56,7 @@ const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', '
         <div><b>{{ bars().length }}</b><span>{{ bars()[0].label.length === 4 ? 'lat' : 'miesięcy' }}</span></div>
       </div>
       <div class="scroll">
-        <div class="plot" [style.min-width.px]="bars().length * 34">
+        <div class="plot" [style.min-width.px]="bars().length * 34" [style.height.px]="height()">
           <div class="avg" [style.bottom.%]="(avg() / max()) * 82"><span>śr. {{ avg() | number: '1.0-0' }} {{ unit() }}</span></div>
           @for (b of bars(); track b.label; let i = $index) {
             <button type="button" class="col" [class.on]="active() === i" (click)="active.set(active() === i ? null : i)"
@@ -87,7 +87,7 @@ const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', '
     .summary b { font-size: 0.95rem; }
     .summary span { font-size: 0.7rem; color: var(--ion-color-medium); text-align: center; }
     .scroll { overflow-x: auto; scrollbar-width: thin; }
-    .plot { position: relative; display: flex; align-items: flex-end; gap: 6px; height: 200px; padding-top: 6px; }
+    .plot { position: relative; display: flex; align-items: flex-end; gap: 6px; padding-top: 6px; }
     .avg { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ion-color-medium); margin-bottom: 22px; z-index: 1; pointer-events: none; }
     .avg span { position: absolute; right: 0; top: -16px; font-size: 11px; font-weight: 600; color: var(--ion-color-medium); }
     .col { all: unset; cursor: pointer; flex: 1; min-width: 28px; height: 100%; display: flex; flex-direction: column;
@@ -108,6 +108,8 @@ export class BarChartComponent {
   readonly bars = input.required<Bar[]>();
   readonly color = input('#0f766e');
   readonly unit = input('');
+  /** Plot height in px. */
+  readonly height = input(200);
   readonly active = signal<number | null>(null);
   readonly max = computed(() => Math.max(1, ...this.bars().map(b => b.value)));
   readonly avg = computed(() => this.bars().reduce((s, b) => s + b.value, 0) / this.bars().length);

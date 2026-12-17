@@ -42,7 +42,7 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
         <div><b>{{ points().length }}</b><span>wpisów</span></div>
       </div>
       <p class="unit">{{ unit() }}</p>
-      <svg [attr.viewBox]="'0 0 ' + w() + ' ' + h" role="img" [attr.aria-label]="ariaLabel()"
+      <svg [attr.viewBox]="'0 0 ' + w() + ' ' + h()" role="img" [attr.aria-label]="ariaLabel()"
         (pointermove)="pick($event)" (pointerdown)="pick($event)" (pointerleave)="active.set(null)">
         <defs>
           <linearGradient [attr.id]="gradId" x1="0" y1="0" x2="0" y2="1">
@@ -64,7 +64,7 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
           <text [attr.x]="padL + 4" [attr.y]="avgY() - 5" class="avg-lab fade">śr. {{ avg() | number: '1.0-2' }}</text>
         }
         @if (active(); as a) {
-          <line [attr.x1]="a.x" [attr.x2]="a.x" [attr.y1]="padT" [attr.y2]="h - padB" class="guide" />
+          <line [attr.x1]="a.x" [attr.x2]="a.x" [attr.y1]="padT" [attr.y2]="h() - padB" class="guide" />
         }
         @for (p of shape(); track $index) {
           <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="active()?.i === $index ? 6 : dense() ? 3 : 4" [attr.fill]="color()" stroke="#fff"
@@ -138,7 +138,9 @@ export class DateChartComponent {
   readonly cumulative = input(false);
   /** Drawing width follows the real width, so 1 SVG unit = 1 px and lines/text keep their size at any width. */
   readonly w = signal(W);
-  readonly h = H;
+  /** Drawing height in px (the stats page enlarges it to fill the window). */
+  readonly height = input(H);
+  readonly h = computed(() => Math.max(120, this.height()));
   readonly padL = PAD.l;
   readonly padR = PAD.r;
   readonly padT = PAD.t;
@@ -176,7 +178,7 @@ export class DateChartComponent {
   });
   private y(v: number) {
     const { lo, hi } = this.range();
-    return PAD.t + (1 - (v - lo) / (hi - lo)) * (H - PAD.t - PAD.b);
+    return PAD.t + (1 - (v - lo) / (hi - lo)) * (this.h() - PAD.t - PAD.b);
   }
 
   readonly shape = computed(() => {
@@ -196,13 +198,13 @@ export class DateChartComponent {
   readonly maLine = computed(() => this.path(this.ma().map(v => this.y(v))));
   readonly area = computed(() => {
     const s = this.shape();
-    return `${this.line()} L${s[s.length - 1].x.toFixed(1)},${H - PAD.b} L${s[0].x.toFixed(1)},${H - PAD.b} Z`;
+    return `${this.line()} L${s[s.length - 1].x.toFixed(1)},${this.h() - PAD.b} L${s[0].x.toFixed(1)},${this.h() - PAD.b} Z`;
   });
   readonly avgY = computed(() => this.y(this.avg()));
   readonly yFormat = computed(() => (this.max() >= 1000 ? '1.0-0' : '1.0-1'));
   readonly grid = computed(() => {
     const { lo, hi } = this.range();
-    return [0, 0.5, 1].map(f => ({ y: PAD.t + f * (H - PAD.t - PAD.b), value: hi - f * (hi - lo) }));
+    return [0, 0.5, 1].map(f => ({ y: PAD.t + f * (this.h() - PAD.t - PAD.b), value: hi - f * (hi - lo) }));
   });
 
   /** Nearest point to the pointer, horizontally. */

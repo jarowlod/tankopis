@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, input, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import {
   IonBackButton, IonButtons, IonContent, IonHeader, IonIcon, IonLabel, IonSegment, IonSegmentButton, IonTitle, IonToolbar,
@@ -34,17 +34,17 @@ import { BarChartComponent, distanceByPeriod } from './bar-chart.component';
         <div class="tk-card tile tk-anim" style="animation-delay: 80ms"><ion-icon name="wallet-outline" /><b>{{ s.totalCost | number: '1.2-2' }} zł</b><span>koszty razem</span></div>
       </div>
       @if (odometer().length > 1) {
-        <div class="tk-card chart tk-anim" style="animation-delay: 100ms">
-          <h3><span class="tk-badge sm"><ion-icon name="speedometer-outline" /></span> Przebieg</h3>
+        <div class="tk-card chart tk-anim" style="animation-delay: 100ms" [class.full]="expanded() === 'odo'">
+          <h3><span class="tk-badge sm"><ion-icon name="speedometer-outline" /></span> Przebieg <button type="button" class="expand" (click)="toggleExpand('odo')" [attr.aria-label]="expanded() === 'odo' ? 'Zmniejsz wykres' : 'Powiększ wykres'"><ion-icon [name]="expanded() === 'odo' ? 'contract-outline' : 'expand-outline'" /></button></h3>
           <ion-segment [value]="odoView()" (ionChange)="odoView.set($any($event.detail.value))">
             <ion-segment-button value="odometer"><ion-label>Licznik</ion-label></ion-segment-button>
             <ion-segment-button value="year"><ion-label>Km / rok</ion-label></ion-segment-button>
             <ion-segment-button value="month"><ion-label>Km / miesiąc</ion-label></ion-segment-button>
           </ion-segment>
           @if (odoView() === 'odometer') {
-            <app-date-chart [points]="odometer()" unit="km" [cumulative]="true" />
+            <app-date-chart [points]="odometer()" unit="km" [cumulative]="true" [height]="chartHeight('odo')" />
           } @else {
-            <app-bar-chart [bars]="odoBars()" unit="km" />
+            <app-bar-chart [bars]="odoBars()" unit="km" [height]="chartHeight('odo')" />
           }
         </div>
       }
@@ -65,8 +65,8 @@ import { BarChartComponent, distanceByPeriod } from './bar-chart.component';
         @if (byType().length && !selected()) { <p class="muted hint">Kliknij kategorię, aby zobaczyć wykres w czasie.</p> }
       </div>
       @if (selected(); as t) {
-        <div class="tk-card chart tk-anim" [style.--cat]="colors[t]">
-          <h3><span class="tk-badge sm"><ion-icon [name]="icons[t]" /></span> {{ labels[t] }} w czasie</h3>
+        <div class="tk-card chart tk-anim" [style.--cat]="colors[t]" [class.full]="expanded() === 'cat'">
+          <h3><span class="tk-badge sm"><ion-icon [name]="icons[t]" /></span> {{ labels[t] }} w czasie <button type="button" class="expand" (click)="toggleExpand('cat')" [attr.aria-label]="expanded() === 'cat' ? 'Zmniejsz wykres' : 'Powiększ wykres'"><ion-icon [name]="expanded() === 'cat' ? 'contract-outline' : 'expand-outline'" /></button></h3>
           @if (t === 'FUEL') {
             <ion-segment [value]="metric()" (ionChange)="metric.set($any($event.detail.value))">
               <ion-segment-button value="cost"><ion-label>Koszt</ion-label></ion-segment-button>
@@ -74,7 +74,7 @@ import { BarChartComponent, distanceByPeriod } from './bar-chart.component';
               <ion-segment-button value="price"><ion-label>Cena/l</ion-label></ion-segment-button>
             </ion-segment>
           }
-          <app-date-chart [points]="series().points" [unit]="series().unit" [color]="colors[t]" [showSum]="series().unit === 'zł'" />
+          <app-date-chart [points]="series().points" [unit]="series().unit" [color]="colors[t]" [showSum]="series().unit === 'zł'" [height]="chartHeight('cat')" />
         </div>
       }
       <p class="ion-padding-horizontal muted"><small>Spalanie liczone metodą „od pełna do pełna”: potrzeba co najmniej dwóch tankowań do pełna z przebiegiem.</small></p>
@@ -94,6 +94,16 @@ import { BarChartComponent, distanceByPeriod } from './bar-chart.component';
     .hint { font-size: 0.8rem; text-align: center; }
     .chart { padding: 4px 16px 14px; }
     .chart h3 { display: flex; align-items: center; gap: 10px; }
+    .expand { all: unset; cursor: pointer; margin-left: auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+      font-size: 20px; color: var(--ion-color-medium); transition: background .15s, color .15s, transform .15s; }
+    .expand:hover { background: var(--ion-color-light); color: var(--ion-color-primary); transform: scale(1.08); }
+    .expand:focus-visible { outline: 2px solid var(--ion-color-primary); }
+    /* Enlarged chart: the card covers the app column and fills the window height. */
+    .chart.full { position: fixed; z-index: 20; top: 56px; /* below the page toolbar, which sits above ion-content */ bottom: 0; left: 50%; transform: translateX(-50%); width: min(100vw, 760px);
+      margin: 0; border-radius: 0; overflow: auto; box-sizing: border-box; animation: tk-grow .25s ease-out; }
+    :host-context(body.tk-wide) .chart.full { width: 100vw; }
+    @keyframes tk-grow { from { opacity: 0; transform: translateX(-50%) scale(0.96); } }
+    @media (prefers-reduced-motion: reduce) { .chart.full { animation: none; } }
     ion-segment { margin-bottom: 12px; }
     .tk-badge.sm { width: 32px; height: 32px; font-size: 16px; }
     .bar-body { flex: 1; }
@@ -126,6 +136,9 @@ export class StatsPage {
   readonly odoView = signal<'odometer' | 'year' | 'month'>('odometer');
   readonly odoBars = computed(() => distanceByPeriod(this.odometer(), this.odoView() === 'year' ? 'year' : 'month'));
   readonly selected = signal<EventType | null>(null);
+  /** Which chart card is enlarged to the window height. */
+  readonly expanded = signal<'odo' | 'cat' | null>(null);
+  private readonly winH = signal(window.innerHeight);
   readonly metric = signal<'cost' | 'consumption' | 'price'>('cost');
   readonly series = computed((): { points: ChartPoint[]; unit: string } => {
     const t = this.selected();
@@ -142,6 +155,18 @@ export class StatsPage {
   readonly labels = EVENT_LABELS;
   readonly icons = EVENT_ICONS;
   readonly colors = EVENT_COLORS;
+
+  /** Chart height: normal 200 px, or whatever fills the window around the card's header, tabs and summary. */
+  chartHeight(card: 'odo' | 'cat') {
+    return this.expanded() === card ? Math.max(200, this.winH() - 380) : 200;
+  }
+
+  toggleExpand(card: 'odo' | 'cat') {
+    this.expanded.set(this.expanded() === card ? null : card);
+  }
+
+  @HostListener('window:resize') onResize() { this.winH.set(window.innerHeight); }
+  @HostListener('document:keydown.escape') onEsc() { this.expanded.set(null); }
 
   select(t: EventType) {
     this.selected.set(this.selected() === t ? null : t);
