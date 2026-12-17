@@ -32,7 +32,7 @@ ion-content { --background: var(--ion-background-color-step-50, #f4f6f8); }
 /* Browser: keep the work area phone/tablet-sized instead of full width. */
 @media (min-width: 900px) {
   body { background: #dfe7e6; }
-  ion-app {
+  body:not(.tk-wide) ion-app {
     max-width: 760px;
     margin: 0 auto;
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.15);
@@ -100,4 +100,17 @@ ion-content { --background: var(--ion-background-color-step-50, #f4f6f8); }
 @media (prefers-reduced-motion: reduce) {
   .tk-hover, .tk-press { transition: none; }
   .tk-hover:hover, .tk-press:hover, .tk-hover:active, .tk-press:active { transform: none; }
+}
+
+/* Width toggle lives outside the app column; only useful on wide screens. */
+.tk-width-toggle { display: none; }
+@media (min-width: 900px) {
+  .tk-width-toggle {
+    display: grid; place-items: center; position: fixed; right: 16px; bottom: 16px; z-index: 1000;
+    width: 40px; height: 40px; border: 0; border-radius: 50%; cursor: pointer; font-size: 20px;
+    color: #fff; background: var(--ion-color-primary); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    opacity: 0.75; transition: opacity .15s, transform .15s;
+  }
+  .tk-width-toggle:hover { opacity: 1; transform: scale(1.08); }
+  body.tk-wide .tk-width-toggle { left: 16px; right: auto; }
 }
