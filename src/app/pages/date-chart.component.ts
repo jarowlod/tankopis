@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 
 export interface ChartPoint {
@@ -42,7 +42,7 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
         <div><b>{{ points().length }}</b><span>wpisów</span></div>
       </div>
       <p class="unit">{{ unit() }}</p>
-      <svg [attr.viewBox]="'0 0 ' + w + ' ' + h" role="img" [attr.aria-label]="ariaLabel()"
+      <svg [attr.viewBox]="'0 0 ' + w() + ' ' + h" role="img" [attr.aria-label]="ariaLabel()"
         (pointermove)="pick($event)" (pointerdown)="pick($event)" (pointerleave)="active.set(null)">
         <defs>
           <linearGradient [attr.id]="gradId" x1="0" y1="0" x2="0" y2="1">
@@ -51,7 +51,7 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
           </linearGradient>
         </defs>
         @for (g of grid(); track g.y) {
-          <line [attr.x1]="padL" [attr.x2]="w - padR" [attr.y1]="g.y" [attr.y2]="g.y" class="grid" />
+          <line [attr.x1]="padL" [attr.x2]="w() - padR" [attr.y1]="g.y" [attr.y2]="g.y" class="grid" />
           <text [attr.x]="padL - 6" [attr.y]="g.y + 4" class="ylab">{{ g.value | number: yFormat() }}</text>
         }
         @if (shape().length > 1) {
@@ -60,7 +60,7 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
           @if (!cumulative()) { <path [attr.d]="maLine()" fill="none" class="ma draw-late" /> }
         }
         @if (!cumulative()) {
-          <line [attr.x1]="padL" [attr.x2]="w - padR" [attr.y1]="avgY()" [attr.y2]="avgY()" class="avg fade" />
+          <line [attr.x1]="padL" [attr.x2]="w() - padR" [attr.y1]="avgY()" [attr.y2]="avgY()" class="avg fade" />
           <text [attr.x]="padL + 4" [attr.y]="avgY() - 5" class="avg-lab fade">śr. {{ avg() | number: '1.0-2' }}</text>
         }
         @if (active(); as a) {
@@ -136,13 +136,21 @@ export class DateChartComponent {
   readonly showSum = input(false);
   /** A running total such as the odometer: no average lines, summary shows growth instead. */
   readonly cumulative = input(false);
-  readonly w = W;
+  /** Drawing width follows the real width, so 1 SVG unit = 1 px and lines/text keep their size at any width. */
+  readonly w = signal(W);
   readonly h = H;
   readonly padL = PAD.l;
   readonly padR = PAD.r;
   readonly padT = PAD.t;
   readonly padB = PAD.b;
   readonly maWindow = MA_WINDOW;
+  constructor() {
+    const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+    const ro = new ResizeObserver(([e]) => { if (e.contentRect.width > 0) this.w.set(Math.round(e.contentRect.width)); });
+    ro.observe(host);
+    inject(DestroyRef).onDestroy(() => ro.disconnect());
+  }
+
   readonly gradId = `g${Math.random().toString(36).slice(2)}`;
   readonly active = signal<{ i: number; x: number; date: string; value: number; ma: number } | null>(null);
 
@@ -177,7 +185,7 @@ export class DateChartComponent {
     const [t0, t1] = [Math.min(...t), Math.max(...t)];
     return pts.map((p, i) => ({
       ...p,
-      x: t1 === t0 ? (PAD.l + W - PAD.r) / 2 : PAD.l + ((t[i] - t0) / (t1 - t0)) * (W - PAD.l - PAD.r),
+      x: t1 === t0 ? (PAD.l + this.w() - PAD.r) / 2 : PAD.l + ((t[i] - t0) / (t1 - t0)) * (this.w() - PAD.l - PAD.r),
       y: this.y(p.value),
     }));
   });
@@ -201,7 +209,7 @@ export class DateChartComponent {
   pick(ev: PointerEvent) {
     const svg = ev.currentTarget as SVGSVGElement;
     const r = svg.getBoundingClientRect();
-    const x = ((ev.clientX - r.left) / r.width) * W;
+    const x = ((ev.clientX - r.left) / r.width) * this.w();
     const s = this.shape();
     let i = 0;
     s.forEach((p, k) => { if (Math.abs(p.x - x) < Math.abs(s[i].x - x)) i = k; });
