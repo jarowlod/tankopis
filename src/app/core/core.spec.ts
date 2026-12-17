@@ -1,9 +1,28 @@
 import { csvToRecords, eventsToCsv, parseBackup, parseCsv } from './csv';
 import { TimelineItem, Vehicle } from './models';
-import { computeStats, fullTankSegments } from './stats';
+import { computeStats, costPerKmByYear, fullTankSegments } from './stats';
 
 const ev = (p: Partial<TimelineItem>): TimelineItem =>
   ({ id: crypto.randomUUID(), vehicleId: 'v1', type: 'FUEL', date: '2026-01-01', odometer: null, cost: null, note: null, ...p }) as TimelineItem;
+
+describe('costPerKmByYear', () => {
+  it('liczy zł/km rok do roku i zmianę', () => {
+    const r = costPerKmByYear(
+      [
+        ev({ date: '2025-03-01', cost: 1000 }),
+        ev({ type: 'INSURANCE', date: '2025-06-01', cost: 1000 }),
+        ev({ date: '2026-03-01', cost: 1500 }),
+        ev({ date: '2027-01-01', cost: 100 }),
+      ],
+      [{ label: '2025', value: 10000 }, { label: '2026', value: 10000 }],
+    );
+    expect(r.map(y => y.year)).toEqual(['2025', '2026', '2027']);
+    expect(r[0].perKm).toBeCloseTo(0.2, 5);
+    expect(r[0].fuelPerKm).toBeCloseTo(0.1, 5);
+    expect(r[1].change).toBeCloseTo(-0.25, 5);
+    expect(r[2].perKm).toBeNull();
+  });
+});
 
 describe('computeStats', () => {
   it('liczy spalanie od pełna do pełna, z dolewką pomiędzy', () => {
