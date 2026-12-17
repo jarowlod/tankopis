@@ -65,6 +65,8 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
         }
         @if (active(); as a) {
           <line [attr.x1]="a.x" [attr.x2]="a.x" [attr.y1]="padT" [attr.y2]="h() - padB" class="guide" />
+          <line [attr.x1]="padL" [attr.x2]="w() - padR" [attr.y1]="a.y" [attr.y2]="a.y" class="level" />
+          <text [attr.x]="padL - 6" [attr.y]="a.y + 4" class="level-lab">{{ a.value | number: yFormat() }}</text>
         }
         @for (p of shape(); track $index) {
           <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="active()?.i === $index ? 6 : dense() ? 3 : 4" [attr.fill]="color()" stroke="#fff"
@@ -110,6 +112,10 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
     .avg-lab { font-size: 11px; font-weight: 600; fill: var(--ion-color-medium); }
     .ma { stroke: #f59e0b; stroke-width: 2; stroke-dasharray: 5 3; }
     .guide { stroke: var(--ion-color-medium); stroke-width: 1; }
+    /* Horizontal level of the picked point, value at its left end over the axis labels. */
+    .level { stroke: color-mix(in srgb, var(--ion-color-medium) 55%, transparent); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
+    .level-lab { font-size: 11px; font-weight: 700; text-anchor: end; fill: currentColor; paint-order: stroke;
+      stroke: var(--ion-item-background, #fff); stroke-width: 5px; stroke-linejoin: round; pointer-events: none; }
     .draw, .draw-late { stroke-dasharray: 3000; stroke-dashoffset: 3000; animation: draw 1s ease forwards; }
     .ma.draw-late { stroke-dasharray: 5 3; stroke-dashoffset: 0; animation: tk-fade .6s .8s ease both; }
     .fade { animation: tk-fade .8s .3s ease both; }
@@ -154,7 +160,7 @@ export class DateChartComponent {
   }
 
   readonly gradId = `g${Math.random().toString(36).slice(2)}`;
-  readonly active = signal<{ i: number; x: number; date: string; value: number; ma: number } | null>(null);
+  readonly active = signal<{ i: number; x: number; y: number; date: string; value: number; ma: number } | null>(null);
 
   private readonly values = computed(() => this.points().map(p => p.value));
   readonly min = computed(() => Math.min(...this.values()));
@@ -215,6 +221,6 @@ export class DateChartComponent {
     const s = this.shape();
     let i = 0;
     s.forEach((p, k) => { if (Math.abs(p.x - x) < Math.abs(s[i].x - x)) i = k; });
-    this.active.set({ i, x: s[i].x, date: s[i].date, value: s[i].value, ma: this.ma()[i] });
+    this.active.set({ i, x: s[i].x, y: s[i].y, date: s[i].date, value: s[i].value, ma: this.ma()[i] });
   }
 }

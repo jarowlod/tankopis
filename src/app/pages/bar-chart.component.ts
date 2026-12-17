@@ -58,6 +58,9 @@ const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', '
       <div class="scroll">
         <div class="plot" [style.min-width.px]="bars().length * 34" [style.height.px]="height()">
           <div class="avg" [style.bottom.%]="(avg() / max()) * 82"><span>śr. {{ avg() | number: '1.0-0' }} {{ unit() }}</span></div>
+          @if (active() !== null) {
+            <div class="level" [style.bottom.%]="(bars()[active()!].value / max()) * 82"><span>{{ bars()[active()!].value | number: '1.0-0' }}</span></div>
+          }
           @for (b of bars(); track b.label; let i = $index) {
             <button type="button" class="col" [class.on]="active() === i" (click)="active.set(active() === i ? null : i)"
               [attr.aria-label]="b.label + ': ' + b.value + ' ' + unit()">
@@ -90,6 +93,11 @@ const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', '
     .plot { position: relative; display: flex; align-items: flex-end; gap: 6px; padding-top: 6px; }
     .avg { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ion-color-medium); margin-bottom: 22px; z-index: 1; pointer-events: none; }
     .avg span { position: absolute; right: 0; top: -16px; font-size: 11px; font-weight: 600; color: var(--ion-color-medium); }
+    /* Horizontal level of the picked bar, value at its left end. */
+    .level { position: absolute; left: 0; right: 0; border-top: 1px dashed color-mix(in srgb, var(--ion-color-medium) 55%, transparent);
+      margin-bottom: 22px; z-index: 2; pointer-events: none; }
+    .level span { position: absolute; left: 0; top: -9px; padding: 0 5px; border-radius: 6px; font-size: 11px; font-weight: 700;
+      background: var(--ion-item-background, #fff); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
     .col { all: unset; cursor: pointer; flex: 1; min-width: 28px; height: 100%; display: flex; flex-direction: column;
       justify-content: flex-end; align-items: center; }
     .col:focus-visible { outline: 2px solid var(--ion-color-primary); border-radius: 6px; }
