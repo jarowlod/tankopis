@@ -7,12 +7,13 @@ import { RepoService } from '../core/repo.service';
 import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, EventType, TimelineItem } from '../core/models';
 import { computeStats, fullTankSegments } from '../core/stats';
 import { ChartPoint, DateChartComponent } from './date-chart.component';
+import { BarChartComponent, distanceByPeriod } from './bar-chart.component';
 
 @Component({
   selector: 'app-stats',
   standalone: true,
   imports: [
-    DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonIcon, IonSegment, IonSegmentButton, IonLabel, DateChartComponent,
+    DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonIcon, IonSegment, IonSegmentButton, IonLabel, DateChartComponent, BarChartComponent,
   ],
   template: `
     <ion-header>
@@ -35,7 +36,16 @@ import { ChartPoint, DateChartComponent } from './date-chart.component';
       @if (odometer().length > 1) {
         <div class="tk-card chart tk-anim" style="animation-delay: 100ms">
           <h3><span class="tk-badge sm"><ion-icon name="speedometer-outline" /></span> Przebieg</h3>
-          <app-date-chart [points]="odometer()" unit="km" [cumulative]="true" />
+          <ion-segment [value]="odoView()" (ionChange)="odoView.set($any($event.detail.value))">
+            <ion-segment-button value="odometer"><ion-label>Licznik</ion-label></ion-segment-button>
+            <ion-segment-button value="year"><ion-label>Km / rok</ion-label></ion-segment-button>
+            <ion-segment-button value="month"><ion-label>Km / miesiąc</ion-label></ion-segment-button>
+          </ion-segment>
+          @if (odoView() === 'odometer') {
+            <app-date-chart [points]="odometer()" unit="km" [cumulative]="true" />
+          } @else {
+            <app-bar-chart [bars]="odoBars()" unit="km" />
+          }
         </div>
       }
       <div class="tk-card bars tk-anim" style="animation-delay: 120ms">
@@ -113,6 +123,8 @@ export class StatsPage {
     for (const e of this.items()) if (e.odometer) byDay.set(e.date, Math.max(byDay.get(e.date) ?? 0, e.odometer));
     return [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value }));
   });
+  readonly odoView = signal<'odometer' | 'year' | 'month'>('odometer');
+  readonly odoBars = computed(() => distanceByPeriod(this.odometer(), this.odoView() === 'year' ? 'year' : 'month'));
   readonly selected = signal<EventType | null>(null);
   readonly metric = signal<'cost' | 'consumption' | 'price'>('cost');
   readonly series = computed((): { points: ChartPoint[]; unit: string } => {

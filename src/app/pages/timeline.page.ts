@@ -42,13 +42,20 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
       </div>
 
       @if (presentTypes().length > 1) {
-        <div class="filters" role="group" aria-label="Filtruj po kategorii">
-          <button type="button" class="chip" [class.on]="!filter().size" [attr.aria-pressed]="!filter().size" (click)="filter.set(empty)">Wszystkie</button>
-          @for (t of presentTypes(); track t) {
-            <button type="button" class="chip" [class.on]="filter().has(t)" [attr.aria-pressed]="filter().has(t)" [style.--cat]="colors[t]"
-              (click)="toggle(t)"><ion-icon [name]="icons[t]" /> {{ labels[t] }} <span class="n">{{ counts()[t] }}</span></button>
-          }
-        </div>
+        <button type="button" class="filter-toggle" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+          <ion-icon name="funnel-outline" />
+          <span>{{ filterSummary() }}</span>
+          <ion-icon class="chev" [class.open]="filtersOpen()" name="chevron-down-outline" />
+        </button>
+        @if (filtersOpen()) {
+          <div class="filters" role="group" aria-label="Filtruj po kategorii">
+            <button type="button" class="chip" [class.on]="!filter().size" [attr.aria-pressed]="!filter().size" (click)="filter.set(empty)">Wszystkie</button>
+            @for (t of presentTypes(); track t) {
+              <button type="button" class="chip" [class.on]="filter().has(t)" [attr.aria-pressed]="filter().has(t)" [style.--cat]="colors[t]"
+                (click)="toggle(t)"><ion-icon [name]="icons[t]" /> {{ labels[t] }} <span class="n">{{ counts()[t] }}</span></button>
+            }
+          </div>
+        }
       }
 
       @for (g of groups(); track g.month) {
@@ -98,7 +105,13 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
   styles: `
     .picker { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
     .picker ion-icon { font-size: 16px; }
-    .filters { display: flex; gap: 8px; overflow-x: auto; padding: 14px 16px 2px; scrollbar-width: none; }
+    .filter-toggle { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; margin: 14px 16px 0; padding: 8px 14px;
+      border-radius: 999px; font-size: 0.9rem; background: var(--ion-item-background, #fff); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .filter-toggle:focus-visible { outline: 2px solid var(--ion-color-primary); }
+    .filter-toggle ion-icon { color: var(--ion-color-primary); }
+    .chev { transition: transform .2s; }
+    .chev.open { transform: rotate(180deg); }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 2px; animation: tk-fade-up .25s ease both; }
     .chip { all: unset; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
       font-size: 0.85rem; background: var(--ion-item-background, #fff); box-shadow: 0 1px 4px rgba(0,0,0,0.08);
       border: 1.5px solid transparent; transition: background .15s, color .15s, border-color .15s; }
@@ -148,6 +161,10 @@ export class TimelinePage {
   });
   readonly presentTypes = computed(() => EVENT_TYPES.filter(t => this.counts()[t]));
   readonly visible = computed(() => (this.filter().size ? this.items().filter(e => this.filter().has(e.type)) : this.items()));
+
+  readonly filtersOpen = signal(false);
+  readonly filterSummary = computed(() =>
+    this.filter().size ? [...this.filter()].map(t => this.labels[t]).join(', ') + ` (${this.visible().length})` : 'Wszystkie kategorie');
 
   toggle(t: EventType) {
     const next = new Set(this.filter());

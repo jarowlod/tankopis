@@ -135,3 +135,22 @@ describe('movingAverage', () => {
     expect(movingAverage([6, 6, 9], 5)).toEqual([6, 6, 7]);
   });
 });
+
+import { distanceByPeriod } from '../pages/bar-chart.component';
+
+describe('distanceByPeriod', () => {
+  const r = [
+    { date: '2024-11-20', value: 1000 }, { date: '2025-01-10', value: 1500 },
+    { date: '2025-01-30', value: 1800 }, { date: '2025-03-05', value: 2400 },
+  ];
+  const round = (bars: { label: string; value: number }[]) => bars.map(b => [b.label, Math.round(b.value)]);
+  it('rozkłada km między odczytami równo na dni i miesiące', () => {
+    expect(round(distanceByPeriod(r, 'month'))).toEqual([
+      ['2024-11', 108], ['2024-12', 304], ['2025-01', 424], ['2025-02', 494], ['2025-03', 71],
+    ]);
+  });
+  it('sumuje km w latach; jeden odczyt to brak danych', () => {
+    expect(round(distanceByPeriod(r, 'year'))).toEqual([['2024', 412], ['2025', 988]]);
+    expect(distanceByPeriod(r.slice(0, 1), 'year')).toEqual([]);
+  });
+});
