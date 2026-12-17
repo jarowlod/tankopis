@@ -181,6 +181,8 @@ export class EventFormPage implements OnInit {
   readonly id = input.required<string>();
   /** Set when editing an existing event (route vehicle/:id/event/:eventId). */
   readonly eventId = input<string>();
+  /** ?type= from a planned event on the timeline: preselects the category of a new entry. */
+  readonly presetType = input<string | undefined>(undefined, { alias: 'type' });
   private readonly editing = signal<TimelineItem | null>(null);
   private readonly repo = inject(RepoService);
   private readonly nav = inject(NavController);
@@ -249,6 +251,8 @@ export class EventFormPage implements OnInit {
 
   async ngOnInit() {
     const eventId = this.eventId();
+    const preset = this.presetType() as EventType | undefined;
+    if (!eventId && preset && EVENT_TYPES.includes(preset)) this.form.controls.type.setValue(preset);
     if (!eventId) return;
     const e = await this.repo.getEvent(eventId);
     if (!e) return this.nav.back();

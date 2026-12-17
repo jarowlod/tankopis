@@ -8,6 +8,7 @@ import {
 import { RepoService } from '../core/repo.service';
 import { Vehicle } from '../core/models';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
+import { DEFAULT_PLAN, loadPlan, savePlan } from '../core/upcoming';
 
 const FUEL_TYPES = ['Benzyna', 'Diesel', 'LPG', 'Hybryda', 'Elektryczny'];
 
@@ -60,6 +61,13 @@ const FUEL_TYPES = ['Benzyna', 'Diesel', 'LPG', 'Hybryda', 'Elektryczny'];
             </ion-select>
           </ion-item>
         </ion-list>
+        <h3 class="sect">Planowanie na osi czasu <small>0 wyłącza</small></h3>
+        <ion-list lines="full" class="tk-card fields">
+          <ion-item><ion-input label="Przegląd co (miesięcy)" labelPlacement="stacked" type="number" inputmode="numeric" min="0" formControlName="inspectionMonths" /></ion-item>
+          <ion-item><ion-input label="Wymiana oleju co (miesięcy)" labelPlacement="stacked" type="number" inputmode="numeric" min="0" formControlName="oilMonths" /></ion-item>
+          <ion-item lines="none"><ion-input label="Wymiana oleju co (km)" labelPlacement="stacked" type="number" inputmode="numeric" min="0" step="1000"
+            formControlName="oilKm" helperText="Liczy się to, co wypadnie wcześniej: czas albo przebieg" /></ion-item>
+        </ion-list>
         <div class="ion-padding">
           <ion-button expand="block" shape="round" type="submit" [disabled]="form.invalid">{{ id() ? 'Zapisz' : 'Dodaj pojazd' }}</ion-button>
           @if (id()) {
@@ -84,6 +92,8 @@ const FUEL_TYPES = ['Benzyna', 'Diesel', 'LPG', 'Hybryda', 'Elektryczny'];
     .preview p { margin: 0; color: var(--ion-color-medium); font-size: 0.9rem; }
     app-vehicle-avatar.big { width: 64px; height: 64px; font-size: 1.4rem; }
     .fields { padding: 4px 0; overflow: hidden; }
+    .sect { margin: 18px 20px 0; font-size: 0.95rem; }
+    .sect small { font-weight: 400; color: var(--ion-color-medium); margin-left: 6px; }
   `,
 })
 export class VehicleFormPage {
@@ -101,6 +111,9 @@ export class VehicleFormPage {
     model: [''],
     plate: [''],
     fuelType: [''],
+    inspectionMonths: [DEFAULT_PLAN.inspectionMonths, Validators.min(0)],
+    oilMonths: [DEFAULT_PLAN.oilMonths, Validators.min(0)],
+    oilKm: [DEFAULT_PLAN.oilKm, Validators.min(0)],
   });
   private readonly values = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
   private readonly current = computed(() => this.repo.vehicles().find(v => v.id === this.id()));
@@ -114,7 +127,8 @@ export class VehicleFormPage {
   constructor() {
     effect(() => {
       const v = this.current();
-      untracked(() => this.form.reset({ name: v?.name ?? '', make: v?.make ?? '', model: v?.model ?? '', plate: v?.plate ?? '', fuelType: v?.fuelType ?? '' }));
+      const plan = v ? loadPlan(v.id) : DEFAULT_PLAN;
+      untracked(() => this.form.reset({ name: v?.name ?? '', make: v?.make ?? '', model: v?.model ?? '', plate: v?.plate ?? '', fuelType: v?.fuelType ?? '', ...plan }));
     });
   }
 
@@ -127,12 +141,16 @@ export class VehicleFormPage {
     const v = this.form.getRawValue();
     const opt = (s: string) => s.trim() || null;
     const data = { name: v.name.trim(), make: opt(v.make), model: opt(v.model), plate: opt(v.plate), fuelType: v.fuelType || null };
+    const n = (x: unknown) => Math.max(0, Number(x) || 0);
+    const plan = { inspectionMonths: n(v.inspectionMonths), oilMonths: n(v.oilMonths), oilKm: n(v.oilKm) };
     const current = this.current();
     if (current) {
+      savePlan(current.id, plan);
       await this.repo.updateVehicle({ ...current, ...data });
       this.nav.navigateRoot(['/vehicle', current.id], { animationDirection: 'back' });
     } else {
       const added = await this.repo.addVehicle(data);
+      savePlan(added.id, plan);
       this.nav.navigateRoot(['/vehicle', added.id], { animationDirection: 'forward' });
     }
   }

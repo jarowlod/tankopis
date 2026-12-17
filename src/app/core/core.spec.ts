@@ -220,3 +220,33 @@ describe('parseOdometer', () => {
     expect(parseOdometer('abc')).toBeNull();
   });
 });
+
+import { upcomingEvents } from './upcoming';
+
+describe('upcomingEvents', () => {
+  const plan = { inspectionMonths: 12, oilMonths: 12, oilKm: 10000 };
+  it('przegląd rok po poprzednim', () => {
+    const r = upcomingEvents([ev({ type: 'INSPECTION', date: '2026-03-15' })], plan, '2026-06-01');
+    expect(r).toEqual([jasmine.objectContaining({ type: 'INSPECTION', dueDate: '2027-03-15', by: 'time' })]);
+  });
+  it('olej: wcześniej wypada 10 000 km przy średnio 50 km dziennie', () => {
+    const r = upcomingEvents([
+      ev({ date: '2026-01-01', odometer: 100000 }),
+      ev({ type: 'OIL_CHANGE', date: '2026-01-01', odometer: 100000 }),
+      ev({ date: '2026-03-02', odometer: 103000 }), // 60 dni, 50 km/dzień
+    ], plan, '2026-03-10');
+    // 7000 km left / 50 = 140 days after 2026-03-02
+    expect(r[0]).toEqual(jasmine.objectContaining({ type: 'OIL_CHANGE', dueDate: '2026-07-20', dueKm: 110000, by: 'km' }));
+  });
+  it('olej: wcześniej wypada termin, gdy jeździ się mało', () => {
+    const r = upcomingEvents([
+      ev({ type: 'OIL_CHANGE', date: '2026-01-31', odometer: 100000 }),
+      ev({ date: '2026-12-31', odometer: 101000 }),
+    ], plan, '2027-01-05');
+    expect(r[0]).toEqual(jasmine.objectContaining({ dueDate: '2027-01-31', by: 'time' }));
+  });
+  it('bez poprzedniego zdarzenia nic nie planuje; 0 wyłącza regułę', () => {
+    expect(upcomingEvents([ev({ type: 'INSPECTION', date: '2026-01-01' })], { ...plan, inspectionMonths: 0 })).toEqual([]);
+    expect(upcomingEvents([ev({ date: '2026-01-01' })], plan)).toEqual([]);
+  });
+});

@@ -9,6 +9,7 @@ import { RepoService } from '../core/repo.service';
 import { updateWidget } from '../core/widget';
 import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, EventType, TimelineItem } from '../core/models';
 import { computeStats, fullTankSegments } from '../core/stats';
+import { loadPlan, upcomingEvents } from '../core/upcoming';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
 
 @Component({
@@ -56,6 +57,29 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
             }
           </div>
         }
+      }
+
+      @if (upcoming().length) {
+        <div class="month planned-head tk-anim"><span><ion-icon name="calendar-outline" /> Planowane</span><span>szacunkowo</span></div>
+        <ion-list lines="none" class="timeline planned-list">
+          @for (u of upcoming(); track u.type; let i = $index) {
+            @let d = daysLeft(u.dueDate);
+            <ion-item button [detail]="false" class="planned tk-anim" [style.animation-delay.ms]="i * 30"
+              [routerLink]="['/vehicle', id(), 'event', 'new']" [queryParams]="{ type: u.type }"
+              [attr.aria-label]="'Planowane: ' + labels[u.type] + ', ' + dueText(d) + '. Dodaj wpis.'">
+              <span slot="start" class="tk-badge ghost" [style.--cat]="colors[u.type]"><ion-icon [name]="icons[u.type]" /></span>
+              <ion-label>
+                <h2><strong>{{ labels[u.type] }}</strong> <span class="tag">planowane</span></h2>
+                <p>
+                  {{ u.dueDate | date: 'd MMM yyyy' }}
+                  @if (u.dueKm != null) { · przy {{ u.dueKm | number: '1.0-0' }} km }
+                </p>
+                <p class="why">{{ u.by === 'km' ? 'wg przebiegu' : 'wg czasu' }}, od {{ u.last.date | date: 'd MMM yyyy' }}</p>
+              </ion-label>
+              <span slot="end" class="due" [class.soon]="d <= 30" [class.late]="d < 0">{{ dueText(d) }}</span>
+            </ion-item>
+          }
+        </ion-list>
       }
 
       @for (g of groups(); track g.month) {
@@ -137,6 +161,20 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
     .cons { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
       color: #fff; background: var(--cat-fuel, #0ea5e9); }
     .note { font-style: italic; }
+    /* Planned (computed) events: dashed and see-through, unlike real entries. */
+    .planned-head span:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--ion-color-primary); }
+    .planned-list::before { background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--ion-color-medium) 40%, transparent) 0 6px, transparent 6px 12px); }
+    .planned { --background: transparent; margin: 4px 12px 4px 0; border: 1.5px dashed color-mix(in srgb, var(--ion-color-medium) 45%, transparent);
+      border-radius: 14px; opacity: 0.85; transition: opacity .15s, transform .15s, border-color .15s; }
+    .planned:hover { opacity: 1; transform: translateX(2px); border-color: var(--ion-color-primary); }
+    .tk-badge.ghost { background: var(--ion-background-color, #fff); color: var(--cat); border: 2px dashed var(--cat); box-shadow: none; }
+    .tag { margin-left: 6px; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 6px;
+      color: var(--ion-color-medium); border: 1px solid color-mix(in srgb, var(--ion-color-medium) 50%, transparent); vertical-align: 2px; }
+    .why { font-size: 0.78rem; }
+    .due { font-size: 0.8rem; font-weight: 600; white-space: nowrap; padding: 3px 10px; border-radius: 999px;
+      color: var(--ion-color-medium); background: color-mix(in srgb, var(--ion-color-medium) 12%, transparent); }
+    .due.soon { color: #fff; background: var(--ion-color-warning); }
+    .due.late { color: #fff; background: var(--ion-color-danger); }
   `,
 })
 export class TimelinePage {
@@ -182,6 +220,21 @@ export class TimelinePage {
     }
     return out;
   });
+  private readonly plan = computed(() => (this.items(), loadPlan(this.id()))); // re-read on every reload of items
+  readonly upcoming = computed(() => {
+    const all = upcomingEvents(this.items(), this.plan());
+    return this.filter().size ? all.filter(u => this.filter().has(u.type)) : all;
+  });
+  daysLeft(date: string) {
+    const today = new Date();
+    return Math.round((Date.parse(date) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5);
+  }
+  dueText(d: number) {
+    if (d === 0) return 'dziś';
+    if (d < 0) return `${-d} ${-d === 1 ? 'dzień' : 'dni'} po terminie`;
+    if (d > 60) return `za ${Math.round(d / 30.44)} mies.`;
+    return `za ${d} ${d === 1 ? 'dzień' : 'dni'}`;
+  }
   readonly labels = EVENT_LABELS;
   readonly icons = EVENT_ICONS;
   readonly colors = EVENT_COLORS;
