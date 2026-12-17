@@ -125,3 +125,12 @@ describe('parseMojeauto', () => {
     expect(() => parseMojeauto(new Map())).toThrowError(/Moje auto/);
   });
 });
+
+import { movingAverage } from '../pages/date-chart.component';
+
+describe('movingAverage', () => {
+  it('uśrednia ostatnie n punktów, na początku mniej', () => {
+    expect(movingAverage([2, 4, 6, 8], 2)).toEqual([2, 3, 5, 7]);
+    expect(movingAverage([6, 6, 9], 5)).toEqual([6, 6, 7]);
+  });
+});

@@ -34,6 +34,8 @@ export class DbService {
   private readonly sqlite = new SQLiteConnection(CapacitorSQLite);
   private readonly web = Capacitor.getPlatform() === 'web';
   private db!: SQLiteDBConnection;
+  /** Where the data lives, shown on the export page. */
+  storageNote = 'Baza SQLite w pamięci telefonu.';
 
   async init(): Promise<void> {
     if (this.web) {
@@ -41,6 +43,10 @@ export class DbService {
       document.body.appendChild(document.createElement('jeep-sqlite'));
       await customElements.whenDefined('jeep-sqlite');
       await this.sqlite.initWebStore();
+      // Without this the browser may evict IndexedDB under storage pressure ("best-effort" storage).
+      const persisted = await navigator.storage?.persist?.().catch(() => false);
+      this.storageNote = `Ta przeglądarka, adres ${location.origin} (IndexedDB). Trwały zapis: ${persisted ? 'tak' : 'nie'}. `
+        + 'Inna przeglądarka, inny port lub tryb incognito widzi osobne, puste dane.';
     }
     const exists = (await this.sqlite.checkConnectionsConsistency()).result && (await this.sqlite.isConnection(DB_NAME, false)).result;
     this.db = exists

@@ -58,7 +58,7 @@ import { ChartPoint, DateChartComponent } from './date-chart.component';
               <ion-segment-button value="price"><ion-label>Cena/l</ion-label></ion-segment-button>
             </ion-segment>
           }
-          <app-date-chart [points]="series().points" [unit]="series().unit" [color]="colors[t]" />
+          <app-date-chart [points]="series().points" [unit]="series().unit" [color]="colors[t]" [showSum]="series().unit === 'zł'" />
         </div>
       }
       <p class="ion-padding-horizontal muted"><small>Spalanie liczone metodą „od pełna do pełna”: potrzeba co najmniej dwóch tankowań do pełna z przebiegiem.</small></p>

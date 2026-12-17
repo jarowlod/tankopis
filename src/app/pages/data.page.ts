@@ -6,6 +6,7 @@ import {
 import { RepoService } from '../core/repo.service';
 import { csvToRecords, eventsToCsv, parseBackup } from '../core/csv';
 import { saveTextFile } from '../core/file';
+import { DbService } from '../core/db.service';
 import { readMojeauto } from '../core/mojeauto';
 import { TimelineItem } from '../core/models';
 
@@ -22,6 +23,8 @@ import { TimelineItem } from '../core/models';
     </ion-header>
     <ion-content>
       <ion-list>
+        <ion-list-header><ion-label>Gdzie są dane</ion-label></ion-list-header>
+        <ion-item lines="none"><ion-label class="ion-text-wrap"><p>{{ storageNote }}</p></ion-label></ion-item>
         <ion-list-header><ion-label>Eksport</ion-label></ion-list-header>
         <ion-item button (click)="exportJson()"><ion-label>Kopia zapasowa (JSON)<p>Wszystkie dane, do odtworzenia w aplikacji</p></ion-label></ion-item>
         <ion-item button (click)="exportCsv()"><ion-label>Zdarzenia (CSV)<p>Do arkusza kalkulacyjnego</p></ion-label></ion-item>
@@ -41,6 +44,7 @@ export class DataPage {
   private readonly repo = inject(RepoService);
   private readonly alerts = inject(AlertController);
   readonly status = signal('');
+  readonly storageNote = inject(DbService).storageNote;
 
   private stamp = () => new Date().toISOString().slice(0, 10);
 
