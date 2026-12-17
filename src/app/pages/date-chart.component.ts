@@ -28,9 +28,15 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
   template: `
     @if (points().length) {
       <div class="summary">
-        <div><b>{{ avg() | number: '1.0-2' }}</b><span>średnio</span></div>
-        <div><b>{{ min() | number: '1.0-2' }}</b><span>min</span></div>
-        <div><b>{{ max() | number: '1.0-2' }}</b><span>max</span></div>
+        @if (cumulative()) {
+          <div><b>{{ max() - min() | number: '1.0-0' }}</b><span>przyrost</span></div>
+          <div><b>{{ perMonth() | number: '1.0-0' }}</b><span>na miesiąc</span></div>
+          <div><b>{{ max() | number: '1.0-0' }}</b><span>ostatnio</span></div>
+        } @else {
+          <div><b>{{ avg() | number: '1.0-2' }}</b><span>średnio</span></div>
+          <div><b>{{ min() | number: '1.0-2' }}</b><span>min</span></div>
+          <div><b>{{ max() | number: '1.0-2' }}</b><span>max</span></div>
+        }
         @if (showSum()) { <div><b>{{ sum() | number: '1.0-2' }}</b><span>suma</span></div> }
         <div><b>{{ points().length }}</b><span>wpisów</span></div>
       </div>
@@ -45,15 +51,17 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
         </defs>
         @for (g of grid(); track g.y) {
           <line [attr.x1]="padL" [attr.x2]="w - padR" [attr.y1]="g.y" [attr.y2]="g.y" class="grid" />
-          <text [attr.x]="padL - 6" [attr.y]="g.y + 4" class="ylab">{{ g.value | number: '1.0-1' }}</text>
+          <text [attr.x]="padL - 6" [attr.y]="g.y + 4" class="ylab">{{ g.value | number: yFormat() }}</text>
         }
         @if (shape().length > 1) {
           <path [attr.d]="area()" [attr.fill]="'url(#' + gradId + ')'" class="fade" />
           <path [attr.d]="line()" fill="none" [attr.stroke]="color()" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="draw" />
-          <path [attr.d]="maLine()" fill="none" class="ma draw-late" />
+          @if (!cumulative()) { <path [attr.d]="maLine()" fill="none" class="ma draw-late" /> }
         }
-        <line [attr.x1]="padL" [attr.x2]="w - padR" [attr.y1]="avgY()" [attr.y2]="avgY()" class="avg fade" />
-        <text [attr.x]="padL + 4" [attr.y]="avgY() - 5" class="avg-lab fade">śr. {{ avg() | number: '1.0-2' }}</text>
+        @if (!cumulative()) {
+          <line [attr.x1]="padL" [attr.x2]="w - padR" [attr.y1]="avgY()" [attr.y2]="avgY()" class="avg fade" />
+          <text [attr.x]="padL + 4" [attr.y]="avgY() - 5" class="avg-lab fade">śr. {{ avg() | number: '1.0-2' }}</text>
+        }
         @if (active(); as a) {
           <line [attr.x1]="a.x" [attr.x2]="a.x" [attr.y1]="padT" [attr.y2]="h - padB" class="guide" />
         }
@@ -68,13 +76,15 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
       </svg>
       <div class="axis">
         <span>{{ points()[0].date | date: 'd MMM yy' }}</span>
-        <span class="legend"><i class="sw" [style.background]="color()"></i>wartość <i class="sw ma-sw"></i>średnia z {{ maWindow }} <i class="sw avg-sw"></i>średnia</span>
+        @if (!cumulative()) {
+          <span class="legend"><i class="sw" [style.background]="color()"></i>wartość <i class="sw ma-sw"></i>średnia z {{ maWindow }} <i class="sw avg-sw"></i>średnia</span>
+        }
         <span>{{ points()[points().length - 1].date | date: 'd MMM yy' }}</span>
       </div>
       <div class="detail" aria-live="polite">
         @if (active(); as a) {
           <b>{{ a.date | date: 'd MMMM yyyy' }}</b>: {{ a.value | number: '1.0-2' }} {{ unit() }}
-          <span class="muted">(średnia z {{ maWindow }}: {{ a.ma | number: '1.0-2' }})</span>
+          @if (!cumulative()) { <span class="muted">(średnia z {{ maWindow }}: {{ a.ma | number: '1.0-2' }})</span> }
         } @else {
           <span class="muted">Dotknij wykresu, aby zobaczyć szczegóły punktu.</span>
         }
@@ -123,6 +133,8 @@ export class DateChartComponent {
   readonly unit = input('');
   /** Sum makes sense for costs, not for prices or consumption. */
   readonly showSum = input(false);
+  /** A running total such as the odometer: no average lines, summary shows growth instead. */
+  readonly cumulative = input(false);
   readonly w = W;
   readonly h = H;
   readonly padL = PAD.l;
@@ -138,6 +150,11 @@ export class DateChartComponent {
   readonly max = computed(() => Math.max(...this.values()));
   readonly sum = computed(() => this.values().reduce((s, v) => s + v, 0));
   readonly avg = computed(() => this.sum() / this.values().length);
+  readonly perMonth = computed(() => {
+    const pts = this.points();
+    const months = (Date.parse(pts[pts.length - 1].date) - Date.parse(pts[0].date)) / (30.44 * 864e5);
+    return months > 0 ? (this.max() - this.min()) / months : 0;
+  });
   readonly ma = computed(() => movingAverage(this.values()));
   readonly dense = computed(() => this.points().length > LABEL_LIMIT);
   readonly ariaLabel = computed(() =>
@@ -173,6 +190,7 @@ export class DateChartComponent {
     return `${this.line()} L${s[s.length - 1].x.toFixed(1)},${H - PAD.b} L${s[0].x.toFixed(1)},${H - PAD.b} Z`;
   });
   readonly avgY = computed(() => this.y(this.avg()));
+  readonly yFormat = computed(() => (this.max() >= 1000 ? '1.0-0' : '1.0-1'));
   readonly grid = computed(() => {
     const { lo, hi } = this.range();
     return [0, 0.5, 1].map(f => ({ y: PAD.t + f * (H - PAD.t - PAD.b), value: hi - f * (hi - lo) }));

@@ -32,6 +32,12 @@ import { ChartPoint, DateChartComponent } from './date-chart.component';
         <div class="tk-card tile tk-anim" style="animation-delay: 40ms"><ion-icon name="water-outline" /><b>{{ s.liters | number: '1.0-1' }} l</b><span>{{ s.fillUps }} tankowań</span></div>
         <div class="tk-card tile tk-anim" style="animation-delay: 80ms"><ion-icon name="wallet-outline" /><b>{{ s.totalCost | number: '1.2-2' }} zł</b><span>koszty razem</span></div>
       </div>
+      @if (odometer().length > 1) {
+        <div class="tk-card chart tk-anim" style="animation-delay: 100ms">
+          <h3><span class="tk-badge sm"><ion-icon name="speedometer-outline" /></span> Przebieg</h3>
+          <app-date-chart [points]="odometer()" unit="km" [cumulative]="true" />
+        </div>
+      }
       <div class="tk-card bars tk-anim" style="animation-delay: 120ms">
         <h3>Koszty wg rodzaju</h3>
         @for (row of byType(); track row.type) {
@@ -100,6 +106,12 @@ export class StatsPage {
     return EVENT_TYPES.filter(t => (c[t] ?? 0) > 0)
       .map(t => ({ type: t, cost: c[t]!, pct: (c[t]! / max) * 100 }))
       .sort((a, b) => b.cost - a.cost);
+  });
+  /** Odometer readings over time, one per day (the highest that day). */
+  readonly odometer = computed((): ChartPoint[] => {
+    const byDay = new Map<string, number>();
+    for (const e of this.items()) if (e.odometer) byDay.set(e.date, Math.max(byDay.get(e.date) ?? 0, e.odometer));
+    return [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value }));
   });
   readonly selected = signal<EventType | null>(null);
   readonly metric = signal<'cost' | 'consumption' | 'price'>('cost');
