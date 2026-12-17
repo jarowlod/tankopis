@@ -1,11 +1,12 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, formatDate, formatNumber } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
   IonBackButton, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem,
   IonItemOption, IonItemOptions, IonItemSliding, IonLabel, IonList, IonTitle, IonToolbar, NavController,
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
+import { updateWidget } from '../core/widget';
 import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, EventType, TimelineItem } from '../core/models';
 import { computeStats, fullTankSegments } from '../core/stats';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
@@ -198,6 +199,25 @@ export class TimelinePage {
 
   private async load(id: string) {
     this.items.set(await this.repo.timeline(id));
+    this.pushWidget(id);
+  }
+
+  /** Home screen widget shows the last viewed vehicle: latest measured consumption and the average. */
+  private pushWidget(id: string) {
+    const v = this.vehicle();
+    if (!v) return;
+    const seg = this.segments();
+    const last = this.items().find(e => seg.has(e.id)); // items are newest first
+    const avg = this.stats().avgConsumption;
+    const num = (n: number) => formatNumber(n, 'pl', '1.1-1');
+    updateWidget({
+      vehicleId: id,
+      name: v.name,
+      value: last ? `${num(seg.get(last.id)!.consumption)} l/100` : '—',
+      detail: last
+        ? `ostatnio ${formatDate(last.date, 'd MMM', 'pl')}${avg != null ? ` · średnio ${num(avg)}` : ''}`
+        : 'brak pomiaru spalania',
+    });
   }
 
   async remove(e: TimelineItem) {

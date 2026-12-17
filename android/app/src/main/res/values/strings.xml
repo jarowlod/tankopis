@@ -4,4 +4,6 @@
     <string name="title_activity_main">Tankopis</string>
     <string name="package_name">pl.tankopis.app</string>
     <string name="custom_url_scheme">pl.tankopis.app</string>
+    <string name="widget_add">+ Tankowanie</string>
+    <string name="widget_description">Ostatnie spalanie i szybkie dodanie tankowania</string>
 </resources>

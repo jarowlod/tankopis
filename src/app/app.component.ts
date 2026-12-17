@@ -1,5 +1,6 @@
-import { Component, effect, signal } from '@angular/core';
-import { IonApp, IonIcon, IonRouterOutlet } from '@ionic/angular/standalone';
+import { Component, effect, inject, NgZone, signal } from '@angular/core';
+import { listenWidgetRoutes } from './core/widget';
+import { IonApp, IonIcon, IonRouterOutlet, NavController } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
   add, carSportOutline, contractOutline, expandOutline, chevronDownOutline, createOutline, listOutline, speedometerOutline, timeOutline, walletOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline, flaskOutline, funnelOutline,
@@ -23,6 +24,9 @@ export class AppComponent {
   readonly wide = signal(localStorage.getItem('tk-wide') === '1');
 
   constructor() {
+    const nav = inject(NavController);
+    const zone = inject(NgZone);
+    listenWidgetRoutes(route => zone.run(() => nav.navigateRoot(route)));
     effect(() => {
       document.body.classList.toggle('tk-wide', this.wide());
       localStorage.setItem('tk-wide', this.wide() ? '1' : '0');
