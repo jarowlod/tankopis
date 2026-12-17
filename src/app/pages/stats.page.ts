@@ -5,7 +5,7 @@ import {
 } from '@ionic/angular/standalone';
 import { RepoService } from '../core/repo.service';
 import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, EventType, TimelineItem } from '../core/models';
-import { computeStats, costPerKmByYear, fullTankSegments } from '../core/stats';
+import { computeStats, costPerKmByYear, fullTankSegments, lastYearCostPerKm } from '../core/stats';
 import { ChartPoint, DateChartComponent } from './date-chart.component';
 import { BarChartComponent, distanceByPeriod } from './bar-chart.component';
 
@@ -48,32 +48,17 @@ import { BarChartComponent, distanceByPeriod } from './bar-chart.component';
           }
         </div>
       }
-      <div class="tk-card bars tk-anim" style="animation-delay: 120ms">
-        <h3>Koszty wg rodzaju</h3>
-        @for (row of byType(); track row.type) {
-          <button type="button" class="bar-row" [class.active]="selected() === row.type" [attr.aria-pressed]="selected() === row.type"
-            [style.--cat]="colors[row.type]" (click)="select(row.type)">
-            <span class="tk-badge sm"><ion-icon [name]="icons[row.type]" /></span>
-            <div class="bar-body">
-              <div class="bar-label"><span>{{ labels[row.type] }}</span><span>
-                @if (s.distance) { <small class="muted">{{ row.cost / s.distance | number: '1.2-2' }} zł/km · </small> }
-                <b>{{ row.cost | number: '1.2-2' }} zł</b></span></div>
-              <div class="bar"><div class="fill" [style.width.%]="row.pct"></div></div>
-            </div>
-          </button>
-        } @empty {
-          <p class="muted">Brak kosztów do pokazania.</p>
-        }
-        @if (byType().length && !selected()) { <p class="muted hint">Kliknij kategorię, aby zobaczyć wykres w czasie.</p> }
-      </div>
       @if (s.distance) {
-        <div class="tk-card report tk-anim" style="animation-delay: 140ms">
+        <div class="tk-card report tk-anim" style="animation-delay: 110ms">
           <h3><span class="tk-badge sm"><ion-icon name="wallet-outline" /></span> Koszt na km</h3>
-          <div class="kpis">
-            <div><b>{{ s.totalCost / s.distance | number: '1.2-2' }} zł</b><span>na km, wszystko</span></div>
-            <div><b>{{ s.fuelCost / s.distance | number: '1.2-2' }} zł</b><span>na km, paliwo</span></div>
-            <div><b>{{ (s.totalCost - s.fuelCost) / s.distance | number: '1.2-2' }} zł</b><span>na km, reszta</span></div>
-          </div>
+          @if (lastYear(); as ly) {
+            <p class="muted period">Ostatnie 12 miesięcy · {{ ly.km | number: '1.0-0' }} km</p>
+            <div class="kpis">
+              <div><b>{{ ly.perKm != null ? (ly.perKm | number: '1.2-2') + ' zł' : '—' }}</b><span>na km, wszystko</span></div>
+              <div><b>{{ ly.fuelPerKm != null ? (ly.fuelPerKm | number: '1.2-2') + ' zł' : '—' }}</b><span>na km, paliwo</span></div>
+              <div><b>{{ ly.otherPerKm != null ? (ly.otherPerKm | number: '1.2-2') + ' zł' : '—' }}</b><span>na km, reszta</span></div>
+            </div>
+          }
           <div class="table-wrap">
             <table>
               <thead><tr><th>Rok</th><th>km</th><th>Koszty</th><th>zł/km</th><th>Paliwo zł/km</th><th>r/r</th></tr></thead>
@@ -95,6 +80,24 @@ import { BarChartComponent, distanceByPeriod } from './bar-chart.component';
           <p class="muted hint">Km w roku liczone z odczytów licznika, rozłożone proporcjonalnie do dni. Wzrost zł/km jest na czerwono.</p>
         </div>
       }
+      <div class="tk-card bars tk-anim" style="animation-delay: 120ms">
+        <h3>Koszty wg rodzaju</h3>
+        @for (row of byType(); track row.type) {
+          <button type="button" class="bar-row" [class.active]="selected() === row.type" [attr.aria-pressed]="selected() === row.type"
+            [style.--cat]="colors[row.type]" (click)="select(row.type)">
+            <span class="tk-badge sm"><ion-icon [name]="icons[row.type]" /></span>
+            <div class="bar-body">
+              <div class="bar-label"><span>{{ labels[row.type] }}</span><span>
+                @if (s.distance) { <small class="muted">{{ row.cost / s.distance | number: '1.2-2' }} zł/km · </small> }
+                <b>{{ row.cost | number: '1.2-2' }} zł</b></span></div>
+              <div class="bar"><div class="fill" [style.width.%]="row.pct"></div></div>
+            </div>
+          </button>
+        } @empty {
+          <p class="muted">Brak kosztów do pokazania.</p>
+        }
+        @if (byType().length && !selected()) { <p class="muted hint">Kliknij kategorię, aby zobaczyć wykres w czasie.</p> }
+      </div>
 
       @if (selected(); as t) {
         <div class="tk-card chart tk-anim" [style.--cat]="colors[t]" [class.full]="expanded() === 'cat'">
@@ -146,6 +149,7 @@ import { BarChartComponent, distanceByPeriod } from './bar-chart.component';
     .muted { color: var(--ion-color-medium); }
     .report { padding: 4px 16px 12px; }
     .report h3 { display: flex; align-items: center; gap: 10px; }
+    .period { margin: -4px 0 8px; font-size: 0.8rem; }
     .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
     .kpis div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 10px; text-align: center;
       background: color-mix(in srgb, var(--ion-color-primary) 10%, transparent); }
@@ -181,6 +185,7 @@ export class StatsPage {
     return [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value }));
   });
   readonly odoView = signal<'odometer' | 'year' | 'month'>('odometer');
+  readonly lastYear = computed(() => lastYearCostPerKm(this.items(), this.odometer()));
   readonly yearly = computed(() => costPerKmByYear(this.items(), distanceByPeriod(this.odometer(), 'year')));
   readonly odoBars = computed(() => distanceByPeriod(this.odometer(), this.odoView() === 'year' ? 'year' : 'month'));
   readonly selected = signal<EventType | null>(null);

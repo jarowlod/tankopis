@@ -1,6 +1,6 @@
 import { csvToRecords, eventsToCsv, parseBackup, parseCsv } from './csv';
 import { TimelineItem, Vehicle } from './models';
-import { computeStats, costPerKmByYear, fullTankSegments } from './stats';
+import { computeStats, costPerKmByYear, fullTankSegments, lastYearCostPerKm } from './stats';
 
 const ev = (p: Partial<TimelineItem>): TimelineItem =>
   ({ id: crypto.randomUUID(), vehicleId: 'v1', type: 'FUEL', date: '2026-01-01', odometer: null, cost: null, note: null, ...p }) as TimelineItem;
@@ -21,6 +21,21 @@ describe('costPerKmByYear', () => {
     expect(r[0].fuelPerKm).toBeCloseTo(0.1, 5);
     expect(r[1].change).toBeCloseTo(-0.25, 5);
     expect(r[2].perKm).toBeNull();
+  });
+});
+
+describe('lastYearCostPerKm', () => {
+  it('liczy z ostatnich 12 miesięcy, km interpolowane', () => {
+    const readings = [{ date: '2025-01-01', value: 0 }, { date: '2026-01-01', value: 3650 }, { date: '2027-01-01', value: 7300 }];
+    const r = lastYearCostPerKm(
+      [ev({ date: '2025-06-01', cost: 999 }), ev({ date: '2026-03-01', cost: 300 }), ev({ type: 'TIRES', date: '2026-05-01', cost: 100 })],
+      readings, new Date(2026, 6, 2),
+    )!;
+    expect(r.from).toBe('2025-07-02');
+    expect(r.km).toBeCloseTo(3650, 0);
+    expect(r.perKm).toBeCloseTo(400 / 3650, 4);
+    expect(r.fuelPerKm).toBeCloseTo(300 / 3650, 4);
+    expect(r.otherPerKm).toBeCloseTo(100 / 3650, 4);
   });
 });
 
