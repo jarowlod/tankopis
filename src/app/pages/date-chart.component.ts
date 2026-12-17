@@ -30,6 +30,7 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
       <div class="summary">
         @if (cumulative()) {
           <div><b>{{ max() - min() | number: '1.0-0' }}</b><span>przyrost</span></div>
+          <div><b>{{ perMonth() * 12 | number: '1.0-0' }}</b><span>na rok</span></div>
           <div><b>{{ perMonth() | number: '1.0-0' }}</b><span>na miesiąc</span></div>
           <div><b>{{ max() | number: '1.0-0' }}</b><span>ostatnio</span></div>
         } @else {
