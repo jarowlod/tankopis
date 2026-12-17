@@ -88,3 +88,40 @@ describe('brandLogo', () => {
     expect(initials('moje auto')).toBe('MA');
   });
 });
+
+import { parseMojeauto } from './mojeauto';
+
+describe('parseMojeauto', () => {
+  const vid = '84092989-d512-4639-917a-fa7bd9c41f05';
+  const files = new Map<string, unknown>([
+    ['data/vehicles.json', [{ id: vid, name: 'Hyundai', make: 'TUCSON', model: '1.7', deleted: false }]],
+    [`data/${vid}/events.json`, [
+      { id: 'f1', vehicleId: vid, eventTypeId: 0, dateTime: '2023-12-06T18:32:00.000Z', location: 'Bp', odometer: 85900, totalCost: 340, notes: '',
+        refuel: { amount: 50, unitPrice: 6.8, tankLevelAfter: 100 } },
+      { id: 'f2', vehicleId: vid, eventTypeId: 0, dateTime: '2023-12-20T10:00:00.000Z', odometer: 86500, totalCost: 68, notes: '',
+        refuel: { amount: 10, unitPrice: 6.8, tankLevelAfter: null } },
+      { id: 's1', vehicleId: vid, eventTypeId: 2, dateTime: '2024-04-12T10:00:00.000Z', odometer: 88221, totalCost: 98, notes: '', costs: [{ costTypeId: '46', sum: 98 }] },
+      { id: 's2', vehicleId: vid, eventTypeId: 2, dateTime: '2024-07-28T10:00:00.000Z', odometer: 0, totalCost: 89, notes: 'Filtr', costs: [{ costTypeId: '1', sum: 89 }] },
+      { id: 'x1', vehicleId: vid, eventTypeId: 1, dateTime: '2023-10-29T23:00:00.000Z', odometer: 0, totalCost: 3000, notes: '', costs: [] },
+      { id: 'i1', vehicleId: vid, eventTypeId: 3, dateTime: '2024-01-01T10:00:00.000Z', totalCost: 10 },
+      { id: 'd1', vehicleId: vid, eventTypeId: 0, deleted: true, dateTime: '2024-01-01T10:00:00.000Z' },
+    ]],
+  ]);
+
+  it('mapuje pojazd, tankowania, serwisy i wydatki', () => {
+    const r = parseMojeauto(files);
+    expect(r.vehicles.map(v => [v.id, v.name, v.make])).toEqual([[vid, 'Hyundai', 'TUCSON']]);
+    expect(r.events.map(e => [e.id, e.type])).toEqual([['f1', 'FUEL'], ['f2', 'FUEL'], ['s1', 'INSPECTION'], ['s2', 'SERVICE'], ['x1', 'OTHER']]);
+    expect(r.events[0].note).toBe('Bp');
+    expect(r.events[3].odometer).toBeNull();
+    expect(r.fuel).toEqual([
+      { eventId: 'f1', liters: 50, pricePerLiter: 6.8, fullTank: 1 },
+      { eventId: 'f2', liters: 10, pricePerLiter: 6.8, fullTank: 0 },
+    ]);
+    expect(r.skipped).toBe(2);
+  });
+
+  it('odrzuca inne pliki', () => {
+    expect(() => parseMojeauto(new Map())).toThrowError(/Moje auto/);
+  });
+});

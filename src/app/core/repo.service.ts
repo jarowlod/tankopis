@@ -98,12 +98,12 @@ export class RepoService {
     await this.loadVehicles();
   }
 
-  /** Appends rows (from CSV import) in one transaction. */
+  /** Appends rows (CSV, Mojeauto) in one transaction; rows whose id already exists are left as they are. */
   async appendAll(vehicles: Vehicle[], events: VehicleEvent[], fuel: FuelEntry[]): Promise<void> {
     await this.db.runSet([
-      ...vehicles.map(r => insert('vehicle', r)),
-      ...events.map(r => insert('event', r)),
-      ...fuel.map(r => insert('fuel_entry', r)),
+      ...vehicles.map(r => insert('vehicle', r, true)),
+      ...events.map(r => insert('event', r, true)),
+      ...fuel.map(r => insert('fuel_entry', r, true)),
     ]);
     await this.loadVehicles();
   }
@@ -117,11 +117,11 @@ const COLUMNS = {
 } as const;
 
 // Fixed column list: imported JSON may carry any keys, so they never reach the SQL text.
-function insert(table: keyof typeof COLUMNS, row: object): capSQLiteSet {
+function insert(table: keyof typeof COLUMNS, row: object, orIgnore = false): capSQLiteSet {
   const cols = COLUMNS[table];
   const r = row as Record<string, unknown>;
   return {
-    statement: `INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
+    statement: `INSERT${orIgnore ? ' OR IGNORE' : ''} INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
     values: cols.map(c => r[c] ?? null),
   };
 }
