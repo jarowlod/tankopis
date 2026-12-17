@@ -222,7 +222,8 @@ export class TimelinePage {
   });
   private readonly plan = computed(() => (this.items(), loadPlan(this.id()))); // re-read on every reload of items
   readonly upcoming = computed(() => {
-    const all = upcomingEvents(this.items(), this.plan());
+    // Timeline runs newest first, so the furthest due date goes on top and the nearest sits just above today's entries.
+    const all = upcomingEvents(this.items(), this.plan()).reverse();
     return this.filter().size ? all.filter(u => this.filter().has(u.type)) : all;
   });
   daysLeft(date: string) {
