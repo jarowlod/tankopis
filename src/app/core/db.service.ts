@@ -52,7 +52,10 @@ export class DbService {
   async init(): Promise<void> {
     if (this.web) {
       defineJeepSqlite(window);
-      document.body.appendChild(document.createElement('jeep-sqlite'));
+      const jeep = document.createElement('jeep-sqlite');
+      // Relative to <base href> so the app also works under a sub-path (GitHub Pages: /tankopis/).
+      jeep.setAttribute('wasmpath', new URL('assets', document.baseURI).pathname.replace(/\/$/, ''));
+      document.body.appendChild(jeep);
       await customElements.whenDefined('jeep-sqlite');
       await this.sqlite.initWebStore();
       // Without this the browser may evict IndexedDB under storage pressure ("best-effort" storage).
