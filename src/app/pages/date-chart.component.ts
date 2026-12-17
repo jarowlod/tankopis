@@ -56,7 +56,7 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
         }
         @if (shape().length > 1) {
           <path [attr.d]="area()" [attr.fill]="'url(#' + gradId + ')'" class="fade" />
-          <path [attr.d]="line()" fill="none" [attr.stroke]="color()" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="draw" />
+          <path [attr.d]="line()" fill="none" [attr.stroke]="color()" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" pathLength="1" class="draw" />
           @if (!cumulative()) { <path [attr.d]="maLine()" fill="none" class="ma draw-late" /> }
         }
         @if (!cumulative()) {
@@ -116,7 +116,8 @@ export function movingAverage(values: number[], window = MA_WINDOW): number[] {
     .level { stroke: color-mix(in srgb, var(--ion-color-medium) 55%, transparent); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
     .level-lab { font-size: 11px; font-weight: 700; text-anchor: end; fill: currentColor; paint-order: stroke;
       stroke: var(--ion-item-background, #fff); stroke-width: 5px; stroke-linejoin: round; pointer-events: none; }
-    .draw, .draw-late { stroke-dasharray: 3000; stroke-dashoffset: 3000; animation: draw 1s ease forwards; }
+    /* pathLength=1 on the line, so the draw-in covers the whole line at any width. */
+    .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1s ease forwards; }
     .ma.draw-late { stroke-dasharray: 5 3; stroke-dashoffset: 0; animation: tk-fade .6s .8s ease both; }
     .fade { animation: tk-fade .8s .3s ease both; }
     .pop { transform-box: fill-box; transform-origin: center; animation: pop .35s ease both; }
