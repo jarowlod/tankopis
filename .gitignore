@@ -40,3 +40,6 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Prywatne pliki z danymi do importu
+/dane do importu/
