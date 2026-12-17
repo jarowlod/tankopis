@@ -74,6 +74,7 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
                     {{ e.date | date: 'd MMM' }}
                     @if (e.odometer != null) { · {{ e.odometer | number: '1.0-0' }} km }
                     @if (e.liters != null) { · {{ e.liters | number: '1.0-2' }} l{{ e.fullTank ? '' : ' (niepełny)' }} }
+                    @if (e.photos) { · <ion-icon name="camera-outline" class="cam" [attr.aria-label]="e.photos + ' zdjęć'" /> }
                   </p>
                   @if (e.note) { <p class="note">{{ e.note }}</p> }
                 </ion-label>
@@ -105,6 +106,7 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
   styles: `
     .picker { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
     .picker ion-icon { font-size: 16px; }
+    .cam { vertical-align: -2px; }
     .filter-toggle { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; margin: 14px 16px 0; padding: 8px 14px;
       border-radius: 999px; font-size: 0.9rem; background: var(--ion-item-background, #fff); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
     .filter-toggle:focus-visible { outline: 2px solid var(--ion-color-primary); }

@@ -43,6 +43,7 @@
           "builder": "@angular-devkit/build-angular:application",
           "options": {
             "outputPath": "dist/tankopis",
+            "allowedCommonJsDependencies": ["tesseract.js", "regenerator-runtime/runtime"],
             "index": "src/index.html",
             "browser": "src/main.ts",
             "polyfills": [
@@ -59,6 +60,21 @@
                 "glob": "sql-wasm.wasm",
                 "input": "node_modules/sql.js/dist",
                 "output": "assets"
+              },
+              {
+                "glob": "worker.min.js",
+                "input": "node_modules/tesseract.js/dist",
+                "output": "assets/tesseract"
+              },
+              {
+                "glob": "tesseract-core*-lstm.wasm.js",
+                "input": "node_modules/tesseract.js-core",
+                "output": "assets/tesseract/core"
+              },
+              {
+                "glob": "pol.traineddata.gz",
+                "input": "node_modules/@tesseract.js-data/pol/4.0.0_best_int",
+                "output": "assets/tesseract/lang"
               }
             ],
             "styles": [

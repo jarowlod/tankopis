@@ -28,7 +28,13 @@ CREATE TABLE IF NOT EXISTS reminder (
   id TEXT PRIMARY KEY,
   vehicleId TEXT NOT NULL REFERENCES vehicle(id) ON DELETE CASCADE,
   title TEXT NOT NULL, dueDate TEXT, dueOdometer REAL, done INTEGER NOT NULL DEFAULT 0
-);`;
+);
+CREATE TABLE IF NOT EXISTS attachment (
+  id TEXT PRIMARY KEY,
+  eventId TEXT NOT NULL REFERENCES event(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('RECEIPT','ODOMETER','OTHER')), mime TEXT NOT NULL, data TEXT NOT NULL, createdAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_attachment_event ON attachment(eventId);`;
 
 // One-time move when the "Wymiana oleju" category appeared: services whose note talks about oil.
 const OIL_CHANGE_FROM_SERVICE = `UPDATE event SET type = 'OIL_CHANGE' WHERE type = 'SERVICE'

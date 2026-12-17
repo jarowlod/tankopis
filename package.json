@@ -25,10 +25,12 @@
     "@capacitor/filesystem": "^8.1.6",
     "@capacitor/share": "^8.0.3",
     "@ionic/angular": "^8.8.21",
+    "@tesseract.js-data/pol": "1.0.0",
     "ionicons": "^8.1.1",
     "jeep-sqlite": "^2.8.0",
     "rxjs": "~7.8.0",
     "sql.js": "1.11.0",
+    "tesseract.js": "7.0.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.14.10"
   },

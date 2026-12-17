@@ -71,7 +71,18 @@ export interface Reminder {
 }
 
 /** Event joined with its optional fuel entry, as shown on the timeline. */
-export type TimelineItem = VehicleEvent & Partial<Omit<FuelEntry, 'eventId'>>;
+export type TimelineItem = VehicleEvent & Partial<Omit<FuelEntry, 'eventId'>> & { photos?: number };
+
+export type AttachmentKind = 'RECEIPT' | 'ODOMETER' | 'OTHER';
+/** Photo kept with an event: a receipt/invoice or the odometer. data is a JPEG data: URL. */
+export interface Attachment {
+  id: string;
+  eventId: string;
+  kind: AttachmentKind;
+  mime: string;
+  data: string;
+  createdAt: string;
+}
 
 export interface Backup {
   app: 'tankopis';
@@ -81,4 +92,6 @@ export interface Backup {
   events: VehicleEvent[];
   fuelEntries: FuelEntry[];
   reminders: Reminder[];
+  /** Optional: backups made before photos existed have none. */
+  attachments?: Attachment[];
 }

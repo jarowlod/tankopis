@@ -3,7 +3,7 @@ import { listenWidgetRoutes } from './core/widget';
 import { IonApp, IonIcon, IonRouterOutlet, NavController } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
-  add, carSportOutline, contractOutline, expandOutline, chevronDownOutline, createOutline, listOutline, speedometerOutline, timeOutline, walletOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline, flaskOutline, funnelOutline,
+  add, cameraOutline, imagesOutline, receiptOutline, sparklesOutline, carSportOutline, contractOutline, expandOutline, chevronDownOutline, createOutline, listOutline, speedometerOutline, timeOutline, walletOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline, flaskOutline, funnelOutline,
   hammerOutline, shieldCheckmarkOutline, statsChartOutline, swapVerticalOutline, trashOutline, waterOutline,
 } from 'ionicons/icons';
 
@@ -32,7 +32,7 @@ export class AppComponent {
       localStorage.setItem('tk-wide', this.wide() ? '1' : '0');
     });
     addIcons({
-      add, carSportOutline, contractOutline, expandOutline, chevronDownOutline, createOutline, listOutline, speedometerOutline, timeOutline, walletOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline, flaskOutline, funnelOutline,
+      add, cameraOutline, imagesOutline, receiptOutline, sparklesOutline, carSportOutline, contractOutline, expandOutline, chevronDownOutline, createOutline, listOutline, speedometerOutline, timeOutline, walletOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline, flaskOutline, funnelOutline,
       hammerOutline, shieldCheckmarkOutline, statsChartOutline, swapVerticalOutline, trashOutline, waterOutline,
     });
   }

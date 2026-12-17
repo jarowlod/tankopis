@@ -31,3 +31,9 @@ npm run android        # build + cap sync + Android Studio (wymaga Android SDK)
 ## Loga marek
 
 `public/brands/*.png` to miniatury z [car-logos-dataset](https://github.com/filippofilip95/car-logos-dataset) v2.8.0 (licencja MIT, szczegóły w `public/brands/NOTICE.txt`). Same loga są znakami towarowymi producentów; aplikacja pokazuje je tylko jako oznaczenie marki auta użytkownika. Gdy marki nie ma w zestawie (`src/app/core/brands.ts`), wyświetlane są inicjały pojazdu.
+
+## Zdjęcia i OCR
+
+Przy wpisie można dołączyć zdjęcie paragonu/faktury albo licznika. Zdjęcia są zmniejszane (do 1600 px, JPEG) i trzymane w bazie, razem z kopią JSON.
+Tekst odczytuje Tesseract.js na urządzeniu, bez internetu: silnik (`tesseract.js-core`) i model języka polskiego (`@tesseract.js-data/pol`)
+są kopiowane do `assets/tesseract` przy budowaniu (ok. 14 MB). Odczytane wartości są tylko podpowiedzią — trafiają do formularza po „Wstaw”.

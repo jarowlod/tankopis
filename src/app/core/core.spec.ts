@@ -188,3 +188,35 @@ describe('distanceByPeriod', () => {
     expect(distanceByPeriod(r.slice(0, 1), 'year')).toEqual([]);
   });
 });
+
+import { parseOdometer, parseReceipt } from './ocr';
+
+describe('parseReceipt', () => {
+  it('czyta paragon ze stacji: litry x cena i sumę', () => {
+    const text = 'ORLEN S.A.\nPARAGON FISKALNY\nPB95 DYS.3   40,31 l x 6,49   261,61 A\nSPRZEDAZ OPODATK. A 261,61\nSUMA PLN   261,61\n';
+    expect(parseReceipt(text)).toEqual({ cost: 261.61, liters: 40.31, pricePerLiter: 6.49 });
+  });
+  it('czyta fakturę z ilością i ceną za litr', () => {
+    const text = 'Faktura VAT\nOlej napędowy  Ilość 45,120 L\nCena 6,89 zł/l\nRazem do zapłaty:\n310,88 zł';
+    expect(parseReceipt(text)).toEqual({ cost: 310.88, liters: 45.12, pricePerLiter: 6.89 });
+  });
+  it('znosi "l" odczytane jako 1 (prawdziwy wynik OCR)', () => {
+    const text = 'PB95 DYS.3\n\n40,31 1 x 6,49 261,61 A\nSPRZEDAZ OPODATK. A 261,61\nSUMA PLN 261,61\n';
+    expect(parseReceipt(text)).toEqual({ cost: 261.61, liters: 40.31, pricePerLiter: 6.49 });
+  });
+  it('bez sumy nic nie zmyśla', () => {
+    expect(parseReceipt('Dziękujemy za zakupy')).toEqual({});
+  });
+});
+
+describe('parseOdometer', () => {
+  it('wybiera liczbę tuż nad ostatnim przebiegiem', () => {
+    expect(parseOdometer('12 345\n112 597\n21', 112000)).toBe(112597);
+  });
+  it('bez znanego przebiegu bierze największą', () => {
+    expect(parseOdometer('TRIP 345\n98765')).toBe(98765);
+  });
+  it('brak cyfr', () => {
+    expect(parseOdometer('abc')).toBeNull();
+  });
+});

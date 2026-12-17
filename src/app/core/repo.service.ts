@@ -1,13 +1,20 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { capSQLiteSet } from '@capacitor-community/sqlite';
 import { DbService } from './db.service';
-import { Backup, FuelEntry, Reminder, TimelineItem, Vehicle, VehicleEvent } from './models';
+import { Attachment, Backup, FuelEntry, Reminder, TimelineItem, Vehicle, VehicleEvent } from './models';
 
-const TIMELINE_SQL = `SELECT e.*, f.liters, f.pricePerLiter, f.fullTank
+const TIMELINE_SQL = `SELECT e.*, f.liters, f.pricePerLiter, f.fullTank,
+  (SELECT COUNT(*) FROM attachment a WHERE a.eventId = e.id) AS photos
   FROM event e LEFT JOIN fuel_entry f ON f.eventId = e.id`;
 
 export type NewEvent = Omit<VehicleEvent, 'id'>;
 export type NewFuel = Omit<FuelEntry, 'eventId'>;
+/** Photos added and removed in the form, saved together with the event. */
+export interface PhotoChanges {
+  add: Omit<Attachment, 'eventId'>[];
+  remove: string[];
+}
+const NO_PHOTOS: PhotoChanges = { add: [], remove: [] };
 
 /** App data access. Vehicles are kept in a signal; per-vehicle data is loaded on demand. */
 @Injectable({ providedIn: 'root' })
@@ -55,21 +62,25 @@ export class RepoService {
   }
 
   /** Replaces the event's fields and its fuel entry (dropped when the type is no longer FUEL). */
-  async updateEvent(id: string, e: NewEvent, fuel?: NewFuel): Promise<void> {
+  attachments(eventId: string): Promise<Attachment[]> {
+    return this.db.query<Attachment>('SELECT * FROM attachment WHERE eventId = ? ORDER BY createdAt', [eventId]);
+  }
+
+  async updateEvent(id: string, e: NewEvent, fuel?: NewFuel, photos = NO_PHOTOS): Promise<void> {
     const set: capSQLiteSet[] = [
       { statement: 'UPDATE event SET type = ?, date = ?, odometer = ?, cost = ?, note = ? WHERE id = ?',
         values: [e.type, e.date, e.odometer, e.cost, e.note, id] },
       { statement: 'DELETE FROM fuel_entry WHERE eventId = ?', values: [id] },
     ];
     if (e.type === 'FUEL' && fuel) set.push(insert('fuel_entry', { ...fuel, eventId: id }));
-    await this.db.runSet(set);
+    await this.db.runSet([...set, ...photoSet(id, photos)]);
   }
 
-  async addEvent(e: NewEvent, fuel?: NewFuel): Promise<void> {
+  async addEvent(e: NewEvent, fuel?: NewFuel, photos = NO_PHOTOS): Promise<void> {
     const id = crypto.randomUUID();
     const set = [insert('event', { ...e, id })];
     if (e.type === 'FUEL' && fuel) set.push(insert('fuel_entry', { ...fuel, eventId: id }));
-    await this.db.runSet(set);
+    await this.db.runSet([...set, ...photoSet(id, photos)]);
   }
 
   deleteEvent(id: string): Promise<void> {
@@ -77,23 +88,25 @@ export class RepoService {
   }
 
   async exportAll(): Promise<Backup> {
-    const [vehicles, events, fuelEntries, reminders] = await Promise.all([
+    const [vehicles, events, fuelEntries, reminders, attachments] = await Promise.all([
       this.db.query<Vehicle>('SELECT * FROM vehicle'),
       this.db.query<VehicleEvent>('SELECT * FROM event ORDER BY date'),
       this.db.query<FuelEntry>('SELECT * FROM fuel_entry'),
       this.db.query<Reminder>('SELECT * FROM reminder'),
+      this.db.query<Attachment>('SELECT * FROM attachment'),
     ]);
-    return { app: 'tankopis', version: 1, exportedAt: new Date().toISOString(), vehicles, events, fuelEntries, reminders };
+    return { app: 'tankopis', version: 1, exportedAt: new Date().toISOString(), vehicles, events, fuelEntries, reminders, attachments };
   }
 
   /** Replaces all data with the backup, in one transaction. */
   async replaceAll(b: Backup): Promise<void> {
     await this.db.runSet([
-      ...(['fuel_entry', 'reminder', 'event', 'vehicle'] as const).map(t => ({ statement: `DELETE FROM ${t}`, values: [] })),
+      ...(['attachment', 'fuel_entry', 'reminder', 'event', 'vehicle'] as const).map(t => ({ statement: `DELETE FROM ${t}`, values: [] })),
       ...b.vehicles.map(r => insert('vehicle', r)),
       ...b.events.map(r => insert('event', r)),
       ...b.fuelEntries.map(r => insert('fuel_entry', r)),
       ...b.reminders.map(r => insert('reminder', r)),
+      ...(Array.isArray(b.attachments) ? b.attachments : []).map(r => insert('attachment', r)),
     ]);
     await this.loadVehicles();
   }
@@ -114,7 +127,15 @@ const COLUMNS = {
   event: ['id', 'vehicleId', 'type', 'date', 'odometer', 'cost', 'note'],
   fuel_entry: ['eventId', 'liters', 'pricePerLiter', 'fullTank'],
   reminder: ['id', 'vehicleId', 'title', 'dueDate', 'dueOdometer', 'done'],
+  attachment: ['id', 'eventId', 'kind', 'mime', 'data', 'createdAt'],
 } as const;
+
+function photoSet(eventId: string, photos: PhotoChanges): capSQLiteSet[] {
+  return [
+    ...photos.remove.map(id => ({ statement: 'DELETE FROM attachment WHERE id = ? AND eventId = ?', values: [id, eventId] })),
+    ...photos.add.map(a => insert('attachment', { ...a, eventId })),
+  ];
+}
 
 // Fixed column list: imported JSON may carry any keys, so they never reach the SQL text.
 function insert(table: keyof typeof COLUMNS, row: object, orIgnore = false): capSQLiteSet {
