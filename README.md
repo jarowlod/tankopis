@@ -37,3 +37,8 @@ npm run android        # build + cap sync + Android Studio (wymaga Android SDK)
 Przy wpisie można dołączyć zdjęcie paragonu/faktury albo licznika. Zdjęcia są zmniejszane (do 1600 px, JPEG) i trzymane w bazie, razem z kopią JSON.
 Tekst odczytuje Tesseract.js na urządzeniu, bez internetu: silnik (`tesseract.js-core`) i model języka polskiego (`@tesseract.js-data/pol`)
 są kopiowane do `assets/tesseract` przy budowaniu (ok. 14 MB). Odczytane wartości są tylko podpowiedzią — trafiają do formularza po „Wstaw”.
+
+## Ikona aplikacji
+
+Źródła są w `resources/` (SVG, kolor `#1D9E75`): `icon.svg` (pełna ikona), `icon-foreground.svg` i `icon-background.svg` (warstwy adaptive icon Androida, glif w bezpiecznej strefie 66/108), `icon-monochrome.svg` (ikony tematyczne Android 13+).
+Po zmianie SVG uruchom `npm run icons`: skrypt `scripts/generate-icons.mjs` (sharp) odtwarza favicon, ikony PWA z `public/manifest.webmanifest` i `mipmap-*` w `android/`.

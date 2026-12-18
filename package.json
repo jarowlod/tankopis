@@ -7,7 +7,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false --browsers=ChromeHeadless",
-    "android": "ng build && cap sync android && cap open android"
+    "android": "ng build && cap sync android && cap open android",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "private": true,
   "dependencies": {
@@ -46,6 +47,8 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
+    "png-to-ico": "^3.0.2",
+    "sharp": "^0.35.6",
     "typescript": "~5.5.2"
   }
 }

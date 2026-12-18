@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" width="1024" height="1024">
+  <!-- Warstwa monochromatyczna (ikony tematyczne Android 13+): sam glif, szczeliny przy kołach wycięte maską -->
+  <defs>
+    <mask id="cut">
+      <rect width="140" height="140" fill="#fff"/>
+      <circle cx="45" cy="107" r="9.5" fill="#000"/>
+      <circle cx="95" cy="107" r="9.5" fill="#000"/>
+    </mask>
+  </defs>
+  <g transform="translate(70 70) scale(0.68) translate(-70 -68)" fill="#FFFFFF" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30 65 A40 40 0 0 1 110 65" fill="none" stroke-width="7"/>
+    <line x1="70" y1="65" x2="90" y2="40" stroke-width="6"/>
+    <circle cx="70" cy="65" r="6" stroke="none"/>
+    <path d="M25 105 v-12 l12 -14 h66 l12 14 v12 z" stroke-width="2" mask="url(#cut)"/>
+    <circle cx="45" cy="107" r="8" stroke="none"/>
+    <circle cx="95" cy="107" r="8" stroke="none"/>
+  </g>
+</svg>
