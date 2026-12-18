@@ -11,6 +11,7 @@ import { Attachment, AttachmentKind, EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EV
 import { shrinkImage } from '../core/image';
 import { parseOdometer, parseReceipt, readText } from '../core/ocr';
 import { FUEL_FIELDS, FuelField, solveFuel } from '../core/fuel-calc';
+import { DictateButtonComponent } from './dictate-button.component';
 
 const QUICK_TYPES = 5;
 
@@ -19,7 +20,7 @@ const QUICK_TYPES = 5;
   standalone: true,
   imports: [
     ReactiveFormsModule, DatePipe, DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonContent,
-    IonList, IonItem, IonInput, IonToggle, IonTextarea, IonIcon, IonSpinner,
+    IonList, IonItem, IonInput, IonToggle, IonTextarea, IonIcon, IonSpinner, DictateButtonComponent,
   ],
   template: `
     <ion-header>
@@ -62,23 +63,28 @@ const QUICK_TYPES = 5;
         <ion-list lines="full" class="tk-card fields">
           <ion-item><ion-input label="Data" labelPlacement="stacked" type="date" formControlName="date" /></ion-item>
           <ion-item><ion-input label="Przebieg (km)" labelPlacement="stacked" type="number" inputmode="numeric" min="0"
-            formControlName="odometer" (ionBlur)="acceptHint('odometer')" [placeholder]="previous()?.odometer ?? ''" /></ion-item>
+            formControlName="odometer" (ionBlur)="acceptHint('odometer')" [placeholder]="previous()?.odometer ?? ''" />
+            <app-dictate slot="end" [control]="form.controls.odometer" mode="number" label="Przebieg" /></ion-item>
           @if (isFuel()) {
             <ion-item [class.calculated]="calculated() === 'liters'"><ion-input label="Ilość (l)" labelPlacement="stacked" type="number"
               inputmode="decimal" step="any" min="0" formControlName="liters" (ionBlur)="acceptHint('liters')" [placeholder]="previous()?.liters ?? ''"
-              [helperText]="calculated() === 'liters' ? 'wyliczone' : ''" /></ion-item>
+              [helperText]="calculated() === 'liters' ? 'wyliczone' : ''" />
+            <app-dictate slot="end" [control]="form.controls.liters" mode="number" label="Ilość litrów" /></ion-item>
             <ion-item [class.calculated]="calculated() === 'pricePerLiter'"><ion-input label="Cena za litr (zł)" labelPlacement="stacked"
               type="number" inputmode="decimal" step="any" min="0" formControlName="pricePerLiter" (ionBlur)="acceptHint('pricePerLiter')" [placeholder]="previous()?.pricePerLiter ?? ''"
-              [helperText]="calculated() === 'pricePerLiter' ? 'wyliczone' : ''" /></ion-item>
+              [helperText]="calculated() === 'pricePerLiter' ? 'wyliczone' : ''" />
+            <app-dictate slot="end" [control]="form.controls.pricePerLiter" mode="number" label="Cena za litr" /></ion-item>
           }
           <ion-item [class.calculated]="calculated() === 'cost'"><ion-input label="Koszt (zł)" labelPlacement="stacked" type="number"
             inputmode="decimal" step="any" min="0" formControlName="cost" (ionBlur)="acceptHint('cost')" [placeholder]="previous()?.cost ?? ''"
-            [helperText]="calculated() === 'cost' ? 'wyliczone' : isFuel() ? 'Podaj dwie z trzech wartości, trzecia wyliczy się sama' : ''" /></ion-item>
+            [helperText]="calculated() === 'cost' ? 'wyliczone' : isFuel() ? 'Podaj dwie z trzech wartości, trzecia wyliczy się sama' : ''" />
+            <app-dictate slot="end" [control]="form.controls.cost" mode="number" label="Koszt" /></ion-item>
           @if (isFuel()) {
             <ion-item><ion-toggle formControlName="fullTank">Do pełna</ion-toggle></ion-item>
           }
           <ion-item lines="none"><ion-textarea label="Notatka" labelPlacement="stacked" formControlName="note" autoGrow (ionBlur)="acceptHint('note')"
-            [placeholder]="previous()?.note ?? ''" /></ion-item>
+            [placeholder]="previous()?.note ?? ''" />
+            <app-dictate slot="end" [control]="form.controls.note" mode="text" label="Notatka" /></ion-item>
         </ion-list>
         <div class="tk-card photos tk-anim">
           <div class="photos-head"><ion-icon name="camera-outline" /> Zdjęcia <small class="muted">odczytam z nich wartości</small></div>
