@@ -1,6 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { capSQLiteSet } from '@capacitor-community/sqlite';
 import { DbService } from './db.service';
+import { SYNC_TABLES, SyncData, SyncDiff, SyncTable } from './sync-merge';
 import { Attachment, Backup, FuelEntry, Reminder, TimelineItem, Vehicle, VehicleEvent } from './models';
 
 const TIMELINE_SQL = `SELECT e.*, f.liters, f.pricePerLiter, f.fullTank,
@@ -21,6 +22,8 @@ const NO_PHOTOS: PhotoChanges = { add: [], remove: [] };
 export class RepoService {
   private readonly db = inject(DbService);
   readonly vehicles = signal<Vehicle[]>([]);
+  /** Bumped when sync brought changes from another device; pages showing per-vehicle data reload on it. */
+  readonly dataVersion = signal(0);
 
   async loadVehicles(): Promise<void> {
     this.vehicles.set(await this.db.query<Vehicle>('SELECT * FROM vehicle ORDER BY name COLLATE NOCASE'));
@@ -111,6 +114,50 @@ export class RepoService {
     await this.loadVehicles();
   }
 
+  /** All synchronized rows; photos without their image data. */
+  async syncData(): Promise<SyncData> {
+    const [vehicles, events, fuelEntries, reminders, attachments] = await Promise.all([
+      this.db.query<Vehicle>('SELECT * FROM vehicle'),
+      this.db.query<VehicleEvent>('SELECT * FROM event'),
+      this.db.query<FuelEntry>('SELECT * FROM fuel_entry'),
+      this.db.query<Reminder>('SELECT * FROM reminder'),
+      this.db.query<Omit<Attachment, 'data'>>('SELECT id, eventId, kind, mime, createdAt FROM attachment'),
+    ]);
+    return { vehicles, events, fuelEntries, reminders, attachments };
+  }
+
+  async attachmentData(id: string): Promise<string | null> {
+    return (await this.db.query<{ data: string }>('SELECT data FROM attachment WHERE id = ?', [id]))[0]?.data ?? null;
+  }
+
+  /**
+   * Applies changes that came from sync, in one transaction and without triggering another upload.
+   * Deletes go children first, writes parents first; UPDATE + INSERT OR IGNORE instead of INSERT OR REPLACE,
+   * because REPLACE deletes the old row and ON DELETE CASCADE would take its children with it.
+   */
+  async applySync(diff: SyncDiff, photos: Map<string, string>): Promise<void> {
+    const set: capSQLiteSet[] = [];
+    for (const t of [...SYNC_TABLES].reverse()) {
+      const { table, key } = SYNC_SQL[t];
+      for (const k of diff.remove[t]) set.push({ statement: `DELETE FROM ${table} WHERE ${key} = ?`, values: [k] });
+    }
+    for (const t of SYNC_TABLES) {
+      const { table, key } = SYNC_SQL[t];
+      for (const row of diff.upsert[t] as object[]) {
+        const r = t === 'attachments' ? { ...row, data: photos.get((row as Attachment).id) } : row;
+        const cols = COLUMNS[table].filter(c => c !== key && !(t === 'attachments' && c === 'data'));
+        set.push({
+          statement: `UPDATE ${table} SET ${cols.map(c => `${c} = ?`).join(', ')} WHERE ${key} = ?`,
+          values: [...cols.map(c => (r as Record<string, unknown>)[c] ?? null), (r as Record<string, unknown>)[key]],
+        });
+        set.push(insert(table, r, true));
+      }
+    }
+    await this.db.runSet(set, false);
+    await this.loadVehicles();
+    this.dataVersion.update(v => v + 1);
+  }
+
   /** Appends rows (CSV, Mojeauto) in one transaction; rows whose id already exists are left as they are. */
   async appendAll(vehicles: Vehicle[], events: VehicleEvent[], fuel: FuelEntry[]): Promise<void> {
     await this.db.runSet([
@@ -129,6 +176,14 @@ const COLUMNS = {
   reminder: ['id', 'vehicleId', 'title', 'dueDate', 'dueOdometer', 'done'],
   attachment: ['id', 'eventId', 'kind', 'mime', 'data', 'createdAt'],
 } as const;
+
+const SYNC_SQL: Record<SyncTable, { table: keyof typeof COLUMNS; key: string }> = {
+  vehicles: { table: 'vehicle', key: 'id' },
+  events: { table: 'event', key: 'id' },
+  fuelEntries: { table: 'fuel_entry', key: 'eventId' },
+  reminders: { table: 'reminder', key: 'id' },
+  attachments: { table: 'attachment', key: 'id' },
+};
 
 function photoSet(eventId: string, photos: PhotoChanges): capSQLiteSet[] {
   return [

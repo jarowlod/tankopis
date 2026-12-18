@@ -6,6 +6,7 @@ import { provideIonicAngular } from '@ionic/angular/standalone';
 import { routes } from './app.routes';
 import { DbService } from './core/db.service';
 import { RepoService } from './core/repo.service';
+import { SyncService } from './core/sync.service';
 
 registerLocaleData(localePl);
 
@@ -21,7 +22,9 @@ export const appConfig: ApplicationConfig = {
       useFactory: () => {
         const db = inject(DbService);
         const repo = inject(RepoService);
-        return () => db.init().then(() => repo.loadVehicles());
+        const sync = inject(SyncService);
+        // Sync with Google Drive starts in the background and never delays opening the app.
+        return () => db.init().then(() => repo.loadVehicles()).then(() => sync.start());
       },
     },
   ],

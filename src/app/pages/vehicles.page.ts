@@ -7,12 +7,13 @@ import {
 import { RepoService } from '../core/repo.service';
 import { Vehicle } from '../core/models';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
+import { SyncButtonComponent } from './sync-button.component';
 
 @Component({
   selector: 'app-vehicles',
   standalone: true,
   imports: [
-    RouterLink, VehicleAvatarComponent, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonIcon, IonContent, IonList, IonItem,
+    RouterLink, VehicleAvatarComponent, SyncButtonComponent, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonIcon, IonContent, IonList, IonItem,
     IonItemSliding, IonItemOptions, IonItemOption, IonLabel, IonFab, IonFabButton,
   ],
   template: `
@@ -20,7 +21,8 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
       <ion-toolbar>
         <ion-title>Tankopis</ion-title>
         <ion-buttons slot="end">
-          <ion-button routerLink="/data" aria-label="Eksport i import"><ion-icon slot="icon-only" name="swap-vertical-outline" /></ion-button>
+          <app-sync-button />
+          <ion-button routerLink="/data" aria-label="Dane i synchronizacja"><ion-icon slot="icon-only" name="swap-vertical-outline" /></ion-button>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>

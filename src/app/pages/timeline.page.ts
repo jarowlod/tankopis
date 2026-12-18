@@ -11,12 +11,13 @@ import { EVENT_COLORS, EVENT_ICONS, EVENT_LABELS, EVENT_TYPES, EventType, Timeli
 import { computeStats, fullTankSegments } from '../core/stats';
 import { loadPlan, upcomingEvents } from '../core/upcoming';
 import { VehicleAvatarComponent } from './vehicle-avatar.component';
+import { SyncButtonComponent } from './sync-button.component';
 
 @Component({
   selector: 'app-timeline',
   standalone: true,
   imports: [
-    RouterLink, VehicleAvatarComponent, DatePipe, DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonIcon,
+    RouterLink, VehicleAvatarComponent, SyncButtonComponent, DatePipe, DecimalPipe, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonIcon,
     IonContent, IonList, IonItem, IonItemSliding, IonItemOptions, IonItemOption, IonLabel, IonFab, IonFabButton,
   ],
   template: `
@@ -30,6 +31,7 @@ import { VehicleAvatarComponent } from './vehicle-avatar.component';
           </button>
         </ion-title>
         <ion-buttons slot="end">
+          <app-sync-button />
           <ion-button [routerLink]="['/vehicle', id(), 'stats']" aria-label="Statystyki"><ion-icon slot="icon-only" name="stats-chart-outline" /></ion-button>
         </ion-buttons>
       </ion-toolbar>
@@ -241,9 +243,10 @@ export class TimelinePage {
   readonly colors = EVENT_COLORS;
 
   constructor() {
-    // Reload when the route switches to another vehicle while this page stays mounted.
+    // Reload when the route switches to another vehicle while this page stays mounted, or sync brought new data.
     effect(() => {
       const id = this.id();
+      this.repo.dataVersion();
       untracked(() => this.load(id));
     });
   }

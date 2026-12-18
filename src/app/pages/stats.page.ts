@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, inject, input, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import {
   IonBackButton, IonButtons, IonContent, IonHeader, IonIcon, IonLabel, IonSegment, IonSegmentButton, IonTitle, IonToolbar,
@@ -224,6 +224,13 @@ export class StatsPage {
   select(t: EventType) {
     this.selected.set(this.selected() === t ? null : t);
     this.metric.set('cost');
+  }
+
+  constructor() {
+    // Data changed by sync from another device while this page is open.
+    effect(() => {
+      if (this.repo.dataVersion()) untracked(() => this.ionViewWillEnter());
+    });
   }
 
   async ionViewWillEnter() {
