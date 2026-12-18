@@ -32,6 +32,11 @@ npm run android        # build + cap sync + Android Studio (wymaga Android SDK)
 
 `public/brands/*.png` to miniatury z [car-logos-dataset](https://github.com/filippofilip95/car-logos-dataset) v2.8.0 (licencja MIT, szczegóły w `public/brands/NOTICE.txt`). Same loga są znakami towarowymi producentów; aplikacja pokazuje je tylko jako oznaczenie marki auta użytkownika. Gdy marki nie ma w zestawie (`src/app/core/brands.ts`), wyświetlane są inicjały pojazdu.
 
+## Synchronizacja z Dyskiem Google
+
+Opcjonalna: po połączeniu konta Google dane są synchronizowane z ukrytym folderem aplikacji na Dysku (zakres `drive.appdata`), więc telefon i PWA widzą to samo. Kod: `src/app/core/sync.service.ts` (kiedy i co), `sync-merge.ts` (scalanie trójstronne per wiersz, testy w `sync-merge.spec.ts`), `drive.ts` (REST API Dysku), `google-auth.ts` (Google Identity Services w przeglądarce, natywny `GoogleAuthPlugin.java` na Androidzie).
+Konfiguracja Google Cloud (client ID, ekran zgody): [docs/google-drive-sync.md](docs/google-drive-sync.md). Bez `GOOGLE_WEB_CLIENT_ID` w `src/app/core/google-config.ts` sekcja jest ukryta w przeglądarce.
+
 ## Zdjęcia i OCR
 
 Przy wpisie można dołączyć zdjęcie paragonu/faktury albo licznika. Zdjęcia są zmniejszane (do 1600 px, JPEG) i trzymane w bazie, razem z kopią JSON.

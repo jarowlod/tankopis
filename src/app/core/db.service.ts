@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { CapacitorSQLite, capSQLiteSet, SQLiteConnection, SQLiteDBConnection } from '@capacitor-community/sqlite';
 import { defineCustomElements as defineJeepSqlite } from 'jeep-sqlite/loader';
+import { Subject } from 'rxjs';
 import { EVENT_TYPES } from './models';
 
 const DB_NAME = 'tankopis';
@@ -46,6 +47,8 @@ export class DbService {
   private readonly sqlite = new SQLiteConnection(CapacitorSQLite);
   private readonly web = Capacitor.getPlatform() === 'web';
   private db!: SQLiteDBConnection;
+  /** Emits after every write made by the app (not by sync itself), so sync can upload it. */
+  readonly changes = new Subject<void>();
   /** Where the data lives, shown on the export page. */
   storageNote = 'Baza SQLite w pamięci telefonu.';
 
@@ -103,13 +106,15 @@ export class DbService {
   async run(sql: string, values: unknown[] = []): Promise<void> {
     await this.db.run(sql, values);
     await this.persist();
+    this.changes.next();
   }
 
   /** Runs all statements in one transaction. */
-  async runSet(set: capSQLiteSet[]): Promise<void> {
+  async runSet(set: capSQLiteSet[], notify = true): Promise<void> {
     if (!set.length) return;
     await this.db.executeSet(set);
     await this.persist();
+    if (notify) this.changes.next();
   }
 
   // The web store lives in memory until flushed to IndexedDB.

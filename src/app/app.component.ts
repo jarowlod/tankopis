@@ -5,6 +5,7 @@ import { addIcons } from 'ionicons';
 import {
   add, calendarOutline, cameraOutline, imagesOutline, receiptOutline, sparklesOutline, carSportOutline, contractOutline, expandOutline, chevronDownOutline, createOutline, listOutline, speedometerOutline, timeOutline, walletOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline, flaskOutline, funnelOutline,
   hammerOutline, shieldCheckmarkOutline, statsChartOutline, swapVerticalOutline, trashOutline, waterOutline,
+  cloudDoneOutline, cloudOfflineOutline, cloudUploadOutline, cloudOutline, alertCircleOutline, logoGoogle,
 } from 'ionicons/icons';
 
 @Component({
@@ -34,6 +35,7 @@ export class AppComponent {
     addIcons({
       add, calendarOutline, cameraOutline, imagesOutline, receiptOutline, sparklesOutline, carSportOutline, contractOutline, expandOutline, chevronDownOutline, createOutline, listOutline, speedometerOutline, timeOutline, walletOutline, clipboardOutline, constructOutline, ellipseOutline, ellipsisHorizontalOutline, flaskOutline, funnelOutline,
       hammerOutline, shieldCheckmarkOutline, statsChartOutline, swapVerticalOutline, trashOutline, waterOutline,
+      cloudDoneOutline, cloudOfflineOutline, cloudUploadOutline, cloudOutline, alertCircleOutline, logoGoogle,
     });
   }
 }
